@@ -119,7 +119,10 @@ class GuruRepository {
     });
   }
 
-  /// Guru tidak hadir → status kelas `digantikan` (ada pengganti) atau `dibatalkan`.
+  /// Guru tidak hadir. Status kelas menjadi:
+  ///   `digantikan`      → ada [guruPenggantiId]
+  ///   `belajar_mandiri` → tanpa pengganti; siswa mengerjakan [instruksiMandiri]
+  /// Instruksi belajar mandiri disimpan di kolom berita_acara (ikut tampil di aplikasi orang tua).
   /// [surat] = file baru (opsional). [hapusSurat] = true untuk menghapus surat lama.
   /// Mengembalikan status kelas yang baru.
   Future<String> absenTidakHadir({
@@ -130,12 +133,13 @@ class GuruRepository {
     String? namaSurat,
     bool hapusSurat = false,
     String? guruPenggantiId,
+    String? instruksiMandiri,
   }) async {
-    final status = guruPenggantiId == null ? 'dibatalkan' : 'digantikan';
+    final status = guruPenggantiId != null ? 'digantikan' : 'belajar_mandiri';
     await _simpan(jadwal, bukti, {
       'status_kehadiran': 'tidak_hadir',
       'status_kelas': status,
-      'berita_acara': null,
+      'berita_acara': status == 'belajar_mandiri' ? instruksiMandiri?.trim() : null,
       'keterangan_tidak_hadir': keterangan,
       'guru_pengganti_id': guruPenggantiId,
       if (surat != null)
@@ -160,7 +164,8 @@ class GuruRepository {
     };
 
     if (jadwal.absensiId == null) {
-      if (bukti == null) throw Exception('Foto bukti wajib diambil.');
+      // Foto bukti hanya wajib saat Hadir (aturan database absensi_guru_bukti_saat_hadir).
+      if (bukti == null && isi['status_kehadiran'] == 'hadir') throw Exception('Foto bukti wajib diambil.');
       try {
         await supabase.from('absensi_guru').insert({
           ...baris,

@@ -105,7 +105,7 @@ class _JadwalDetailPageState extends State<JadwalDetailPage> {
                       child: Text(
                         d.catatanAktif
                             ? 'Status diisi wali kelas saat absensi pagi. Ada kejadian? Ketuk nama siswa untuk menulis catatan.'
-                            : 'Status diisi wali kelas saat absensi pagi. Catatan siswa gagal dimuat, tarik layar ke bawah untuk memuat ulang.',
+                            : 'Status diisi wali kelas saat absensi pagi. Fitur catatan belum aktif (tabel catatan_siswa belum dibuat Backend).',
                         style: theme.textTheme.bodySmall?.copyWith(
                           fontSize: 11,
                           color: d.catatanAktif ? AppColors.textSecondary : AppColors.pink,
@@ -162,6 +162,11 @@ class _JadwalDetailPageState extends State<JadwalDetailPage> {
             )
           : Text(j.beritaAcara!, style: const TextStyle(fontSize: 13)),
     ],
+    if (j.statusKelas == 'belajar_mandiri' && j.beritaAcara != null) ...[
+      const SizedBox(height: 12),
+      const _Label('Instruksi belajar mandiri'),
+      Text(j.beritaAcara!, style: const TextStyle(fontSize: 13)),
+    ],
     if (j.keterangan != null) ...[
       const SizedBox(height: 12),
       const _Label('Keterangan tidak hadir'),
@@ -173,7 +178,7 @@ class _JadwalDetailPageState extends State<JadwalDetailPage> {
     ],
     const SizedBox(height: 14),
     // Setelah absen, status kehadiran tidak bisa diubah lagi.
-    // Yang masih bisa: berita acara (untuk Hadir, mis. dilengkapi di akhir pelajaran) dan foto bukti.
+    // Yang masih bisa (khusus Hadir): berita acara (mis. dilengkapi di akhir pelajaran) dan foto bukti.
     if (j.hadir) ...[
       FilledButton.icon(
         icon: const Icon(Icons.edit_note),
@@ -182,11 +187,13 @@ class _JadwalDetailPageState extends State<JadwalDetailPage> {
       ),
       const SizedBox(height: 8),
     ],
-    OutlinedButton.icon(
-      icon: const Icon(Icons.photo_camera_outlined),
-      label: const Text('Ganti Foto Bukti'),
-      onPressed: () => _buka(GantiFotoPage(jadwal: j)),
-    ),
+    // Tidak Hadir tidak memakai foto bukti, jadi tombol ganti foto hanya untuk Hadir.
+    if (j.hadir)
+      OutlinedButton.icon(
+        icon: const Icon(Icons.photo_camera_outlined),
+        label: const Text('Ganti Foto Bukti'),
+        onPressed: () => _buka(GantiFotoPage(jadwal: j)),
+      ),
   ];
 }
 

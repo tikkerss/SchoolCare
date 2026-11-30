@@ -22,10 +22,10 @@ enum GayaChip {
 
   /// Warna tunggal yang mewakili gaya ini (untuk titik/garis tepi).
   Color get aksen => switch (this) {
-        GayaChip.putih => AppColors.softPink,
-        GayaChip.putus || GayaChip.putusKuning => AppColors.pink,
-        _ => latar,
-      };
+    GayaChip.putih => AppColors.softPink,
+    GayaChip.putus || GayaChip.putusKuning => AppColors.pink,
+    _ => latar,
+  };
 }
 
 /// Chip status dasar: radius 8, teks Bold 11. Dipakai semua badge status.
@@ -82,6 +82,7 @@ class StatusBadge extends StatelessWidget {
     'berlangsung': ('Berlangsung', GayaChip.pink),
     'digantikan': ('Digantikan', GayaChip.orange),
     'dibatalkan': ('Dibatalkan', GayaChip.putusKuning),
+    'belajar_mandiri': ('Belajar mandiri', GayaChip.softYellow),
     'selesai': ('Selesai', GayaChip.softYellow),
     'dijadwalkan_ulang': ('Dijadwal ulang', GayaChip.orange),
     'kosong': ('Kosong', GayaChip.putus),
