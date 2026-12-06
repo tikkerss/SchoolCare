@@ -15,10 +15,12 @@ enum StatusKehadiranGuru {
 }
 
 /// Sesuai constraint di database:
-/// hadir -> berlangsung, tidak hadir + pengganti -> digantikan, tanpa pengganti -> dibatalkan.
+/// hadir -> berlangsung, tidak hadir + pengganti -> digantikan,
+/// tanpa pengganti -> belajar mandiri (data lama: dibatalkan).
 enum StatusKelas {
   berlangsung('Berlangsung'),
   digantikan('Digantikan'),
+  belajarMandiri('Belajar mandiri'),
   dibatalkan('Dibatalkan');
 
   const StatusKelas(this.label);

@@ -91,6 +91,7 @@ class SupabaseLaporanRepository implements LaporanRepository {
     null => null,
     'berlangsung' => StatusKelas.berlangsung,
     'digantikan' => StatusKelas.digantikan,
+    'belajar_mandiri' => StatusKelas.belajarMandiri,
     _ => StatusKelas.dibatalkan, // dibatalkan, dijadwalkan_ulang, kosong
   };
 

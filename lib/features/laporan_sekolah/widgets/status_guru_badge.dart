@@ -12,6 +12,10 @@ import '../data/laporan_models.dart';
         GayaChip.orange,
         'Digantikan',
       ),
+      (StatusKehadiranGuru.tidakHadir, StatusKelas.belajarMandiri) => (
+        GayaChip.putusKuning,
+        'Belajar mandiri',
+      ),
       (StatusKehadiranGuru.tidakHadir, _) => (GayaChip.putusKuning, 'Dibatalkan'),
       (StatusKehadiranGuru.belumAbsen, _) => (GayaChip.putih, 'Belum absen'),
     };

@@ -9,7 +9,7 @@ import '../widgets/status_guru_badge.dart';
 import 'detail_absensi_guru_page.dart';
 import 'package:schoolcare/shared/widgets/permukaan.dart';
 
-enum _Filter { semua, hadir, digantikan, dibatalkan, belum, luarArea }
+enum _Filter { semua, hadir, digantikan, mandiri, dibatalkan, belum, luarArea }
 
 class LaporanAbsensiGuruPage extends StatefulWidget {
   const LaporanAbsensiGuruPage({super.key, required this.repository});
@@ -83,6 +83,7 @@ class _LaporanAbsensiGuruPageState extends State<LaporanAbsensiGuruPage> {
     _Filter.semua => true,
     _Filter.hadir => a.status == StatusKehadiranGuru.hadir,
     _Filter.digantikan => a.statusKelas == StatusKelas.digantikan,
+    _Filter.mandiri => a.statusKelas == StatusKelas.belajarMandiri,
     _Filter.dibatalkan => a.statusKelas == StatusKelas.dibatalkan,
     _Filter.belum => a.status == StatusKehadiranGuru.belumAbsen,
     _Filter.luarArea => a.diLuarArea,
@@ -139,6 +140,7 @@ class _LaporanAbsensiGuruPageState extends State<LaporanAbsensiGuruPage> {
       _Filter.semua: 'Semua',
       _Filter.hadir: 'Hadir',
       _Filter.digantikan: 'Digantikan',
+      _Filter.mandiri: 'Belajar mandiri',
       _Filter.dibatalkan: 'Dibatalkan',
       _Filter.belum: 'Belum absen',
       _Filter.luarArea: 'Di luar area',
