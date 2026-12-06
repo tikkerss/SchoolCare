@@ -3,9 +3,10 @@ import 'package:schoolcare/core/theme/app_colors.dart';
 import 'package:schoolcare/features/orang_tua/data/ortu_models.dart';
 import 'package:schoolcare/features/orang_tua/data/ortu_repository.dart';
 import 'package:schoolcare/features/orang_tua/widgets/ortu_ui.dart';
+import 'package:schoolcare/shared/widgets/emotikon_kehadiran.dart';
+import 'package:schoolcare/shared/widgets/gemes.dart';
 import 'package:schoolcare/shared/widgets/permukaan.dart';
 import 'package:schoolcare/shared/widgets/status_badge.dart';
-import 'package:schoolcare/shared/widgets/ticket_card.dart';
 
 /// Catatan guru mapel tentang kehadiran anak di jam pelajarannya (tabel `absensi_mapel`).
 ///
@@ -156,7 +157,7 @@ class _KehadiranMapelSectionState extends State<KehadiranMapelSection> {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const JudulBagian('Catatan kehadiran per mapel'),
           if (baris.isEmpty)
-            Text('Belum ada catatan dari guru mapel pada hari ini.', style: redup)
+            const _KosongMapel()
           else ...[
             Text('Tercatat masuk di $masuk dari ${baris.length} jam yang diabsen guru mapel.', style: redup),
             const SizedBox(height: 2),
@@ -178,6 +179,27 @@ class _KehadiranMapelSectionState extends State<KehadiranMapelSection> {
   }
 }
 
+/// Keadaan kosong: maskot Tasi + "Belum ada catatan dari guru."
+class _KosongMapel extends StatelessWidget {
+  const _KosongMapel();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(children: [
+          const MaskotTasi(size: 96),
+          const SizedBox(height: 8),
+          Text(
+            'Belum ada catatan dari guru.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Permukaan.teksRedup(context)),
+          ),
+        ]),
+      );
+}
+
+/// Satu catatan guru mapel sebagai balon chat putih, sama gayanya dengan riwayat status
+/// di tab Kehadiran: label pill oranye "Bu Sri · Matematika · 07.00" + emotikon status.
 class _KartuMapel extends StatelessWidget {
   const _KartuMapel({required this.a, required this.catatan, required this.perhatian});
 
@@ -186,28 +208,25 @@ class _KartuMapel extends StatelessWidget {
   final bool perhatian;
 
   @override
-  Widget build(BuildContext context) => SoftCard(
-        padding: const EdgeInsets.all(12),
+  Widget build(BuildContext context) => BalonChat(
+        label: '${a.guruMengajar} · ${a.mapel} · ${OrtuFmt.jam(a.jamMulai).replaceAll(':', '.')}',
+        warnaLabel: AppColors.orange,
+        padding: const EdgeInsets.fromLTRB(14, 18, 14, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            EmotikonKehadiran(catatan.status, size: 36),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(a.mapel, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(
-                  'Jam ${a.jamKe} · ${OrtuFmt.jam(a.jamMulai)}–${OrtuFmt.jam(a.jamSelesai)} · ${a.guruMengajar}',
-                  style: const TextStyle(fontSize: 11, color: AppColors.inkMuted),
-                ),
+                StatusChip(catatan.status),
+                if (catatan.keterangan != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(catatan.keterangan!, style: const TextStyle(fontSize: 12, color: AppColors.ink)),
+                  ),
               ]),
             ),
-            const SizedBox(width: 8),
-            StatusChip(catatan.status),
           ]),
-          if (catatan.keterangan != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(catatan.keterangan!, style: const TextStyle(fontSize: 12)),
-            ),
           if (perhatian) ...[
             const SizedBox(height: 8),
             PerhatianMapel(status: catatan.status),
