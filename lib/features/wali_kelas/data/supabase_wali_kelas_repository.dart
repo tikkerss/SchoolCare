@@ -423,14 +423,15 @@ class SupabaseRaporRepository implements RaporRepository {
 
   @override
   Future<String> uploadPdf(String siswaId, String namaFile, Uint8List isiFile) async {
-    final path = '$_uid/rapor_${siswaId}_$namaFile';
+    // Tanpa upsert: upsert butuh izin SELECT, dan policy baca bucket 'rapor'
+    // baru mengizinkan setelah path tercatat di rapor.file_url.
+    // Nama file dibuat unik (pakai waktu) supaya tidak pernah bentrok,
+    // dan tidak memakai nama asli (bisa berisi spasi/karakter aneh).
+    final waktu = DateTime.now().millisecondsSinceEpoch;
+    final path = '$_uid/rapor_${siswaId}_$waktu.pdf';
     await supabase.storage
         .from('rapor')
-        .uploadBinary(
-          path,
-          isiFile,
-          fileOptions: const FileOptions(upsert: true, contentType: 'application/pdf'),
-        );
+        .uploadBinary(path, isiFile, fileOptions: const FileOptions(contentType: 'application/pdf'));
     return path;
   }
 

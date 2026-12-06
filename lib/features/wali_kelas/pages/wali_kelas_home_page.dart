@@ -10,8 +10,8 @@ import 'kontak_orang_tua_page.dart';
 import 'rapor_list_page.dart';
 import 'rekap_kehadiran_page.dart';
 
-/// Menu Wali Kelas. Dibuka dari route '/wali' (wali_home_page.dart),
-/// yang mengirim repository versi Supabase.
+/// Menu Wali Kelas. Dibuka lewat WaliHomePage (route '/wali'),
+/// yang mengisi semua repository dengan versi Supabase.
 class WaliKelasHomePage extends StatelessWidget {
   const WaliKelasHomePage({
     super.key,
@@ -20,12 +20,7 @@ class WaliKelasHomePage extends StatelessWidget {
     required this.raporRepository,
   });
 
-  static const _warnaIkon = [
-    AppColors.pink,
-    AppColors.orange,
-    AppColors.softPink,
-    AppColors.softYellow,
-  ];
+  static const _warnaIkon = [AppColors.pink, AppColors.orange, AppColors.softPink, AppColors.softYellow];
 
   final AbsensiRepository repository;
   final KontakRepository kontakRepository;
@@ -33,8 +28,7 @@ class WaliKelasHomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void buka(Widget page) =>
-        Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    void buka(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 
     final menu = <(IconData, String, String, Widget Function())>[
       (
@@ -83,24 +77,15 @@ class WaliKelasHomePage extends StatelessWidget {
                         color: _warnaIkon[i % _warnaIkon.length],
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Icon(
-                        ikon,
-                        color: AppColors.teksDi(_warnaIkon[i % _warnaIkon.length]),
-                      ),
+                      child: Icon(ikon, color: AppColors.teksDi(_warnaIkon[i % _warnaIkon.length])),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            judul,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                          ),
-                          Text(
-                            sub,
-                            style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
-                          ),
+                          Text(judul, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                          Text(sub, style: const TextStyle(fontSize: 12, color: AppColors.inkMuted)),
                         ],
                       ),
                     ),
