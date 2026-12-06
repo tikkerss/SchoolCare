@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Hak akses dijaga RLS: orang tua hanya bisa melihat data anaknya sendiri.
 ///
 /// Nama method & tipe kembaliannya JANGAN diubah, supaya halaman tidak perlu ikut diubah.
+/// (Versi dummy lama ada di ortu_dummy.dart, kalau perlu mencoba tampilan tanpa internet.)
 class OrtuRepository {
   String get _uid => supabase.auth.currentUser!.id;
 
@@ -69,7 +70,9 @@ class OrtuRepository {
   Future<List<RiwayatStatus>> getRiwayatStatus(String absensiId) async {
     final rows = await supabase
         .from('riwayat_absensi_siswa')
-        .select('status_lama, status_baru, keterangan, diubah_pada, pengubah:profiles!diubah_oleh(nama_lengkap)')
+        .select(
+          'status_lama, status_baru, keterangan, diubah_pada, pengubah:profiles!diubah_oleh(nama_lengkap)',
+        )
         .eq('absensi_siswa_id', absensiId)
         .order('diubah_pada');
     return rows.map(RiwayatStatus.fromJson).toList();
@@ -93,6 +96,45 @@ class OrtuRepository {
     return () => supabase.removeChannel(channel);
   }
 
+  // ------------------------------------------------------------------ Kehadiran per mapel
+  /// Absen pagi + catatan guru mapel (tabel `absensi_mapel`) pada [tanggal].
+  /// Catatan guru mapel hanya informasi: kehadiran resmi tetap absen pagi wali kelas.
+  Future<KehadiranMapelHari> getKehadiranMapel(String siswaId, DateTime tanggal) async {
+    final tgl = Fmt.db(tanggal);
+    final Future<Map<String, dynamic>?> pagiF = supabase
+        .from('absensi_siswa')
+        .select(_kolomAbsensi)
+        .eq('siswa_id', siswaId)
+        .eq('tanggal', tgl)
+        .maybeSingle();
+    final Future<List<Map<String, dynamic>>> mapelF = supabase
+        .from('absensi_mapel')
+        .select('jadwal_id, status, keterangan, updated_at')
+        .eq('siswa_id', siswaId)
+        .eq('tanggal', tgl);
+    final (pagi, mapel) = await (pagiF, mapelF).wait;
+    return KehadiranMapelHari(
+      pagi: pagi == null ? null : AbsensiHarian.fromJson(pagi),
+      perJadwal: {for (final m in mapel.map(AbsensiMapel.fromJson)) m.jadwalId: m},
+    );
+  }
+
+  /// Realtime: [onBerubah] dipanggil setiap kali guru mapel menyimpan / mengubah
+  /// catatan kehadiran anak ini. Mengembalikan fungsi untuk BERHENTI memantau → panggil di dispose().
+  VoidCallback pantauAbsensiMapel(String siswaId, VoidCallback onBerubah) {
+    final channel = supabase
+        .channel('absensi-mapel-$siswaId-${DateTime.now().microsecondsSinceEpoch}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'absensi_mapel',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'siswa_id', value: siswaId),
+          callback: (_) => onBerubah(),
+        )
+        .subscribe();
+    return () => supabase.removeChannel(channel);
+  }
+
   // ------------------------------------------------------------------ Izin / sakit
   /// Setelah tersimpan, trigger di database langsung mengubah status kehadiran anak
   /// pada tanggal-tanggal tersebut.
@@ -109,7 +151,9 @@ class OrtuRepository {
     if (lampiran != null) {
       final ext = lampiran.path.split('.').last.toLowerCase();
       lampiranPath = '$_uid/izin_${siswaId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await supabase.storage.from('surat').upload(
+      await supabase.storage
+          .from('surat')
+          .upload(
             lampiranPath,
             lampiran,
             fileOptions: FileOptions(contentType: ext == 'pdf' ? 'application/pdf' : 'image/$ext'),
@@ -197,7 +241,9 @@ class OrtuRepository {
     for (final e in perGuru.entries) {
       final daftar = mapel[e.key] ?? const <String>{};
       // guru kelas SD mengajar banyak mapel → cukup ditulis "Guru kelas"
-      e.value['mata_pelajaran'] = daftar.isEmpty ? null : (daftar.length > 2 ? 'Guru kelas' : daftar.join(', '));
+      e.value['mata_pelajaran'] = daftar.isEmpty
+          ? null
+          : (daftar.length > 2 ? 'Guru kelas' : daftar.join(', '));
     }
     final hasil = perGuru.values.map(KontakGuru.fromJson).toList()
       ..sort((a, b) => a.isWali == b.isWali ? a.nama.compareTo(b.nama) : (a.isWali ? -1 : 1));
