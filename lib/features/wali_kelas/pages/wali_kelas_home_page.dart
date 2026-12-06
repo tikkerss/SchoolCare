@@ -10,16 +10,15 @@ import 'kontak_orang_tua_page.dart';
 import 'rapor_list_page.dart';
 import 'rekap_kehadiran_page.dart';
 
-/// Menu sementara untuk sandbox. Di repo tim, menu ini digantikan
-/// navigasi dari FE Fondasi.
+/// Menu Wali Kelas. Dibuka dari route '/wali' (wali_home_page.dart),
+/// yang mengirim repository versi Supabase.
 class WaliKelasHomePage extends StatelessWidget {
-  WaliKelasHomePage({
+  const WaliKelasHomePage({
     super.key,
     required this.repository,
-    KontakRepository? kontakRepository,
-    RaporRepository? raporRepository,
-  }) : kontakRepository = kontakRepository ?? DummyKontakRepository(),
-       raporRepository = raporRepository ?? DummyRaporRepository();
+    required this.kontakRepository,
+    required this.raporRepository,
+  });
 
   static const _warnaIkon = [
     AppColors.pink,

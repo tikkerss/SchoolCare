@@ -13,6 +13,6 @@ abstract class AbsensiRepository {
   Future<List<AbsensiHarian>> getAbsensiSiswa(String siswaId, DateTime bulan);
   Future<List<RiwayatPerubahan>> getRiwayatPerubahan(String siswaId, DateTime bulan);
 
-  // --- Catatan guru mapel (tabel catatan_siswa) ---
+  // --- Catatan guru mapel (dari absensi per jam, tabel absensi_mapel) ---
   Future<List<CatatanGuru>> getCatatanGuru(String siswaId, DateTime bulan);
 }
