@@ -42,10 +42,8 @@ Future<List<Siswa>> _siswaKelas(String kelasId) async {
 }
 
 /// Batas tanggal satu bulan: [awal, awalBulanBerikutnya).
-(String, String) _rentangBulan(DateTime bulan) => (
-  Fmt.db(DateTime(bulan.year, bulan.month, 1)),
-  Fmt.db(DateTime(bulan.year, bulan.month + 1, 1)),
-);
+(String, String) _rentangBulan(DateTime bulan) =>
+    (Fmt.db(DateTime(bulan.year, bulan.month, 1)), Fmt.db(DateTime(bulan.year, bulan.month + 1, 1)));
 
 String _hurufBesarAwal(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
@@ -174,6 +172,34 @@ class SupabaseAbsensiRepository implements AbsensiRepository {
         ),
     ];
   }
+
+  @override
+  Future<List<CatatanGuru>> getCatatanGuru(String siswaId, DateTime bulan) async {
+    final (awal, akhir) = _rentangBulan(bulan);
+    // RLS catatan_siswa: wali kelas boleh membaca catatan siswa di kelasnya.
+    final rows = await supabase
+        .from('catatan_siswa')
+        .select(
+          'tanggal, isi, created_at, '
+          'guru:profiles!dibuat_oleh(nama_lengkap), '
+          'jadwal:jadwal_pelajaran(jam_ke, mata_pelajaran(nama))',
+        )
+        .eq('siswa_id', siswaId)
+        .gte('tanggal', awal)
+        .lt('tanggal', akhir)
+        .order('created_at', ascending: false);
+    return [
+      for (final r in rows)
+        CatatanGuru(
+          tanggal: DateTime.parse(r['tanggal'] as String),
+          isi: r['isi'] as String,
+          guru: (r['guru']?['nama_lengkap'] as String?) ?? 'Guru',
+          mapel: r['jadwal']?['mata_pelajaran']?['nama'] as String?,
+          jamKe: (r['jadwal']?['jam_ke'] as num?)?.toInt(),
+          waktu: DateTime.parse(r['created_at'] as String).toLocal(),
+        ),
+    ];
+  }
 }
 
 // =====================================================================
@@ -257,7 +283,9 @@ class SupabaseRaporRepository implements RaporRepository {
     final siswa = await _siswaKelas(kelasId);
     final rows = await supabase
         .from('rapor')
-        .select('siswa_id, catatan_wali_kelas, file_url, is_published, diambil_pada, rapor_nilai(nilai_akhir)')
+        .select(
+          'siswa_id, catatan_wali_kelas, file_url, is_published, diambil_pada, rapor_nilai(nilai_akhir)',
+        )
         .eq('kelas_id', kelasId)
         .eq('tahun_ajaran_id', ta.id)
         .eq('semester', ta.semester);
@@ -272,7 +300,8 @@ class SupabaseRaporRepository implements RaporRepository {
             final r => _status(
               diambilPada: r['diambil_pada'] == null ? null : DateTime.parse(r['diambil_pada'] as String),
               isPublished: r['is_published'] as bool,
-              adaIsi: (r['rapor_nilai'] as List).any((n) => n['nilai_akhir'] != null) ||
+              adaIsi:
+                  (r['rapor_nilai'] as List).any((n) => n['nilai_akhir'] != null) ||
                   ((r['catatan_wali_kelas'] as String?) ?? '').isNotEmpty ||
                   r['file_url'] != null,
             ),
@@ -284,8 +313,11 @@ class SupabaseRaporRepository implements RaporRepository {
   @override
   Future<RaporDetail> getRapor(String siswaId) async {
     final ta = await _tahunAjaranAktif();
-    final siswaRow =
-        await supabase.from('siswa').select('id, nis, nama_lengkap, kelas_id').eq('id', siswaId).single();
+    final siswaRow = await supabase
+        .from('siswa')
+        .select('id, nis, nama_lengkap, kelas_id')
+        .eq('id', siswaId)
+        .single();
 
     // Mapel rapor = mapel yang ada di jadwal kelas ini pada semester aktif.
     final jadwal = await supabase
@@ -317,8 +349,10 @@ class SupabaseRaporRepository implements RaporRepository {
     final rapor = await _raporSiswa(
       supabase
           .from('rapor')
-          .select('catatan_wali_kelas, file_url, is_published, diambil_pada, '
-              'rapor_nilai(mapel_id, nilai_akhir, mata_pelajaran(nama))'),
+          .select(
+            'catatan_wali_kelas, file_url, is_published, diambil_pada, '
+            'rapor_nilai(mapel_id, nilai_akhir, mata_pelajaran(nama))',
+          ),
       siswaId,
       ta,
     ).maybeSingle();
@@ -346,7 +380,9 @@ class SupabaseRaporRepository implements RaporRepository {
       catatanWali: (rapor?['catatan_wali_kelas'] as String?) ?? '',
       filePdf: rapor?['file_url'] as String?,
       isPublished: (rapor?['is_published'] as bool?) ?? false,
-      diambilPada: rapor?['diambil_pada'] == null ? null : DateTime.parse(rapor!['diambil_pada'] as String).toLocal(),
+      diambilPada: rapor?['diambil_pada'] == null
+          ? null
+          : DateTime.parse(rapor!['diambil_pada'] as String).toLocal(),
     );
   }
 
@@ -373,12 +409,7 @@ class SupabaseRaporRepository implements RaporRepository {
     await supabase.from('rapor_nilai').delete().eq('rapor_id', raporId);
     final baris = [
       for (final n in rapor.nilai.where((n) => n.nilaiAkhir != null))
-        {
-          'rapor_id': raporId,
-          'mapel_id': n.mapelId,
-          'nilai_akhir': n.nilaiAkhir,
-          'predikat': n.predikat,
-        },
+        {'rapor_id': raporId, 'mapel_id': n.mapelId, 'nilai_akhir': n.nilaiAkhir, 'predikat': n.predikat},
     ];
     if (baris.isNotEmpty) await supabase.from('rapor_nilai').insert(baris);
   }
@@ -386,7 +417,9 @@ class SupabaseRaporRepository implements RaporRepository {
   @override
   Future<String> uploadPdf(String siswaId, String namaFile, Uint8List isiFile) async {
     final path = '$_uid/rapor_${siswaId}_$namaFile';
-    await supabase.storage.from('rapor').uploadBinary(
+    await supabase.storage
+        .from('rapor')
+        .uploadBinary(
           path,
           isiFile,
           fileOptions: const FileOptions(upsert: true, contentType: 'application/pdf'),

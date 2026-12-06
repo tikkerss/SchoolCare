@@ -1,4 +1,3 @@
-/// Status sesuai enum status absensi di database (absensi_siswa.status).
 enum StatusAbsen {
   hadir('H', 'Hadir'),
   terlambat('T', 'Terlambat'),
@@ -10,11 +9,9 @@ enum StatusAbsen {
   final String kode;
   final String label;
 
-  /// Nilai yang dikirim ke Supabase (nama enum = teks di database).
   String get dbValue => name;
 
-  static StatusAbsen fromDb(String value) =>
-      StatusAbsen.values.firstWhere((s) => s.name == value);
+  static StatusAbsen fromDb(String value) => StatusAbsen.values.firstWhere((s) => s.name == value);
 }
 
 class Kelas {
@@ -30,7 +27,6 @@ class Siswa {
   final String nama;
 }
 
-/// Satu baris absensi pagi yang ditampilkan di halaman.
 class BarisAbsensi {
   BarisAbsensi({
     required this.siswa,
@@ -42,25 +38,17 @@ class BarisAbsensi {
   final Siswa siswa;
   StatusAbsen status;
 
-  /// true = status sudah diisi otomatis dari pengajuan izin orang tua,
-  /// jadi wali kelas tidak bisa mengubahnya di halaman ini.
   final bool dariPengajuanIzin;
   final String? keterangan;
 }
 
-/// Satu baris dari tabel absensi_siswa (status terkini per hari).
 class AbsensiHarian {
-  const AbsensiHarian({
-    required this.tanggal,
-    required this.status,
-    this.keterangan,
-  });
+  const AbsensiHarian({required this.tanggal, required this.status, this.keterangan});
   final DateTime tanggal;
   final StatusAbsen status;
   final String? keterangan;
 }
 
-/// Satu baris dari tabel riwayat_absensi_siswa (diisi trigger).
 class RiwayatPerubahan {
   const RiwayatPerubahan({
     required this.tanggal,
@@ -70,14 +58,13 @@ class RiwayatPerubahan {
     required this.waktu,
   });
 
-  final DateTime tanggal; // tanggal absensinya
-  final StatusAbsen? statusLama; // null = baris baru dibuat
+  final DateTime tanggal;
+  final StatusAbsen? statusLama;
   final StatusAbsen statusBaru;
   final String diubahOleh;
-  final DateTime waktu; // kapan perubahan dilakukan
+  final DateTime waktu;
 }
 
-/// Rekap satu siswa dalam satu bulan.
 class RekapSiswa {
   const RekapSiswa({required this.siswa, required this.jumlah});
 
@@ -87,8 +74,24 @@ class RekapSiswa {
   int jml(StatusAbsen s) => jumlah[s] ?? 0;
   int get totalHari => jumlah.values.fold(0, (a, b) => a + b);
 
-  /// Terlambat tetap dihitung masuk.
-  double get persenHadir => totalHari == 0
-      ? 0
-      : (jml(StatusAbsen.hadir) + jml(StatusAbsen.terlambat)) / totalHari * 100;
+  double get persenHadir =>
+      totalHari == 0 ? 0 : (jml(StatusAbsen.hadir) + jml(StatusAbsen.terlambat)) / totalHari * 100;
+}
+
+class CatatanGuru {
+  const CatatanGuru({
+    required this.tanggal,
+    required this.isi,
+    required this.guru,
+    required this.waktu,
+    this.mapel,
+    this.jamKe,
+  });
+
+  final DateTime tanggal;
+  final String isi;
+  final String guru;
+  final DateTime waktu;
+  final String? mapel;
+  final int? jamKe;
 }
