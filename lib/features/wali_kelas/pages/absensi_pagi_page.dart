@@ -88,8 +88,6 @@ class _AbsensiPagiPageState extends State<AbsensiPagiPage> {
 
   @override
   Widget build(BuildContext context) {
-    final hariMinggu = _tanggal.weekday == DateTime.sunday;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Absensi Pagi'),
@@ -102,8 +100,8 @@ class _AbsensiPagiPageState extends State<AbsensiPagiPage> {
             ),
         ],
       ),
-      body: LembarPutih(child: _buildBody(hariMinggu)),
-      bottomNavigationBar: _loading || _error != null || hariMinggu
+      body: LembarPutih(child: _buildBody()),
+      bottomNavigationBar: _loading || _error != null
           ? null
           : BilahBawahPutih(
               child: Padding(
@@ -124,7 +122,7 @@ class _AbsensiPagiPageState extends State<AbsensiPagiPage> {
     );
   }
 
-  Widget _buildBody(bool hariMinggu) {
+  Widget _buildBody() {
     if (_loading) return const Center(child: CircularProgressIndicator());
 
     if (_error != null) {
@@ -141,10 +139,6 @@ class _AbsensiPagiPageState extends State<AbsensiPagiPage> {
           ),
         ),
       );
-    }
-
-    if (hariMinggu) {
-      return const Center(child: Text('Hari Minggu, tidak ada absensi.'));
     }
 
     return Column(
