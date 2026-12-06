@@ -176,27 +176,34 @@ class SupabaseAbsensiRepository implements AbsensiRepository {
   @override
   Future<List<CatatanGuru>> getCatatanGuru(String siswaId, DateTime bulan) async {
     final (awal, akhir) = _rentangBulan(bulan);
-    // RLS catatan_siswa: wali kelas boleh membaca catatan siswa di kelasnya.
+    // Catatan guru mapel = absensi per jam pelajaran (tabel absensi_mapel) yang
+    // statusnya bukan Hadir atau diberi keterangan oleh guru.
+    // RLS absensi_mapel: wali kelas boleh membaca absensi siswa di kelasnya.
     final rows = await supabase
-        .from('catatan_siswa')
+        .from('absensi_mapel')
         .select(
-          'tanggal, isi, created_at, '
-          'guru:profiles!dibuat_oleh(nama_lengkap), '
+          'tanggal, status, keterangan, updated_at, '
+          'guru:profiles!dicatat_oleh(nama_lengkap), '
           'jadwal:jadwal_pelajaran(jam_ke, mata_pelajaran(nama))',
         )
         .eq('siswa_id', siswaId)
         .gte('tanggal', awal)
         .lt('tanggal', akhir)
-        .order('created_at', ascending: false);
+        .or('status.neq.hadir,keterangan.not.is.null')
+        .order('tanggal', ascending: false);
     return [
       for (final r in rows)
         CatatanGuru(
           tanggal: DateTime.parse(r['tanggal'] as String),
-          isi: r['isi'] as String,
+          // mis. "Alpa · tidak masuk kelas setelah istirahat"
+          isi: [
+            StatusAbsen.fromDb(r['status'] as String).label,
+            if ((r['keterangan'] as String?)?.isNotEmpty ?? false) r['keterangan'] as String,
+          ].join(' · '),
           guru: (r['guru']?['nama_lengkap'] as String?) ?? 'Guru',
           mapel: r['jadwal']?['mata_pelajaran']?['nama'] as String?,
           jamKe: (r['jadwal']?['jam_ke'] as num?)?.toInt(),
-          waktu: DateTime.parse(r['created_at'] as String).toLocal(),
+          waktu: DateTime.parse(r['updated_at'] as String).toLocal(),
         ),
     ];
   }

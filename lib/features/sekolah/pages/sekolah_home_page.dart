@@ -31,7 +31,6 @@ class SekolahHomePage extends StatefulWidget {
 
 class _SekolahHomePageState extends State<SekolahHomePage> {
   final _repo = SekolahRepository();
-  // Untuk mencoba tampilan tanpa Supabase, ganti ke DummyLaporanRepository().
   final LaporanRepository _laporan = SupabaseLaporanRepository();
   late Future<TahunAjaran?> _ta = _repo.getTahunAjaranAktif();
 

@@ -10,7 +10,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Hak akses dijaga RLS: orang tua hanya bisa melihat data anaknya sendiri.
 ///
 /// Nama method & tipe kembaliannya JANGAN diubah, supaya halaman tidak perlu ikut diubah.
-/// (Versi dummy lama ada di ortu_dummy.dart, kalau perlu mencoba tampilan tanpa internet.)
 class OrtuRepository {
   String get _uid => supabase.auth.currentUser!.id;
 

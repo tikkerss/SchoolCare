@@ -43,7 +43,7 @@ class _DetailSiswaPageState extends State<DetailSiswaPage> {
         widget.repository.getAbsensiSiswa(id, widget.bulan),
         widget.repository.getRiwayatPerubahan(id, widget.bulan),
       ]);
-      // Catatan dimuat terpisah: kalau tabel catatan_siswa belum ada / gagal,
+      // Catatan dimuat terpisah: kalau absensi_mapel gagal dimuat,
       // tab Harian dan Riwayat tetap tampil.
       List<CatatanGuru> catatan = [];
       String? errorCatatan;
