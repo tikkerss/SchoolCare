@@ -1,47 +1,40 @@
-/// Satu siswa di kelas yang sedang diajar, dengan status kehadiran hari ini
-/// (dari absensi pagi wali kelas) dan catatan guru hari ini.
+/// Satu siswa di kelas yang sedang diajar, pada jam pelajaran ini:
+/// status absensi pagi (dari wali kelas) dan status absensi jam ini (dari guru mapel).
 class SiswaKelas {
   final String id, nama, nis;
 
-  /// Nilai mentah absensi_siswa.status ('hadir', 'sakit', ...). null = belum diabsen wali kelas.
-  final String? status;
-  final String? keterangan;
-  final List<CatatanSiswa> catatan;
+  /// Absensi pagi wali kelas (absensi_siswa.status). null = belum diabsen wali kelas.
+  final String? statusPagi, keteranganPagi;
+
+  /// Absensi jam pelajaran ini (absensi_mapel.status). null = guru belum mengabsen jam ini.
+  final String? statusJam, keteranganJam;
 
   const SiswaKelas({
     required this.id,
     required this.nama,
     required this.nis,
-    this.status,
-    this.keterangan,
-    this.catatan = const [],
+    this.statusPagi,
+    this.keteranganPagi,
+    this.statusJam,
+    this.keteranganJam,
   });
+
+  /// Status yang dipilih otomatis sebelum guru mengubahnya:
+  /// hasil absensi jam ini kalau sudah ada; kalau belum, ikut absensi pagi
+  /// bila siswa tidak masuk sejak pagi (izin/sakit/alpa); selain itu hadir.
+  String get statusAwal {
+    if (statusJam != null) return statusJam!;
+    const tidakMasuk = {'izin', 'sakit', 'alpa'};
+    return tidakMasuk.contains(statusPagi) ? statusPagi! : 'hadir';
+  }
 }
 
-/// Satu baris tabel `catatan_siswa`: catatan guru tentang siswa,
-/// bisa dibaca wali kelas dan orang tua siswa tersebut.
-class CatatanSiswa {
-  final String id, siswaId, isi, dibuatOlehId, dibuatOleh;
-  final String? mapel;
-  final DateTime waktu;
-
-  CatatanSiswa.fromJson(Map<String, dynamic> j)
-      : id = j['id'] as String,
-        siswaId = j['siswa_id'] as String,
-        isi = j['isi'] as String,
-        dibuatOlehId = j['dibuat_oleh'] as String,
-        dibuatOleh = (j['guru']?['nama_lengkap'] as String?) ?? '-',
-        mapel = j['jadwal']?['mata_pelajaran']?['nama'] as String?,
-        waktu = DateTime.parse(j['created_at'] as String).toLocal();
-}
-
-/// Daftar siswa + apakah fitur catatan sudah aktif (tabel catatan_siswa sudah dibuat Backend).
+/// Daftar siswa satu kelas untuk satu jam pelajaran.
 class DaftarSiswa {
   final List<SiswaKelas> siswa;
-  final bool catatanAktif;
 
-  const DaftarSiswa(this.siswa, {required this.catatanAktif});
+  const DaftarSiswa(this.siswa);
 
-  int jumlah(String status) => siswa.where((s) => s.status == status).length;
-  int get belumDiabsen => siswa.where((s) => s.status == null).length;
+  /// true kalau absensi jam ini sudah pernah disimpan.
+  bool get sudahDiabsen => siswa.any((s) => s.statusJam != null);
 }
