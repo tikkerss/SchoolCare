@@ -1,6 +1,6 @@
 // Model untuk halaman admin Pihak Sekolah. Nama key = nama kolom di Supabase.
 
-const daftarHari = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
+const daftarHari = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'];
 
 String hurufBesarAwal(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 

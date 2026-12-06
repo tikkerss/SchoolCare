@@ -10,7 +10,7 @@ import 'laporan_repository.dart';
 /// Versi Supabase dari LaporanRepository (pengganti DummyLaporanRepository).
 /// Hanya akun Pihak Sekolah (manajemen) yang bisa membaca semua data ini (dijaga RLS).
 class SupabaseLaporanRepository implements LaporanRepository {
-  static const _hari = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
+  static const _hari = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'];
 
   // ------------------------------------------------------------------ helper
 
@@ -99,7 +99,6 @@ class SupabaseLaporanRepository implements LaporanRepository {
 
   @override
   Future<List<AbsensiGuruItem>> getAbsensiGuruHarian(DateTime tanggal) async {
-    if (tanggal.weekday == DateTime.sunday) return [];
     final ta = await _tahunAjaranAktif();
 
     // Semua jadwal hari itu; jadwal tanpa baris absensi = "belum absen".

@@ -9,7 +9,7 @@ import 'package:schoolcare/shared/widgets/permukaan.dart';
 
 /// Form pengajuan izin / sakit oleh orang tua.
 /// Setelah dikirim, status kehadiran anak langsung berubah pada tanggal yang dipilih
-/// (hari Minggu dilewati). Tab Kehadiran & Beranda ikut ter-update otomatis.
+/// (hari Minggu dilewati, kecuali kelas punya jadwal hari Minggu). Tab Kehadiran & Beranda ikut ter-update otomatis.
 class FormIzinPage extends StatefulWidget {
   const FormIzinPage({super.key, required this.anak});
 
@@ -173,7 +173,7 @@ class _FormIzinPageState extends State<FormIzinPage> {
             const SizedBox(height: 12),
             Text(
               'Status kehadiran anak akan langsung berubah menjadi Izin/Sakit pada tanggal '
-              'yang dipilih (hari Minggu dilewati). Wali kelas dapat melihat pengajuan ini.',
+              'yang dipilih (hari Minggu dilewati, kecuali ada pelajaran di hari Minggu). Wali kelas dapat melihat pengajuan ini.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],

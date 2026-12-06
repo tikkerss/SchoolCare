@@ -15,7 +15,7 @@ class JadwalKelasPage extends StatefulWidget {
 }
 
 class _JadwalKelasPageState extends State<JadwalKelasPage> {
-  static const _hari = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
+  static const _hari = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'];
   final _repo = InfoRepository();
   late Future<List<JadwalItem>> _future = _repo.getJadwalKelas(widget.kelasId);
 
@@ -23,7 +23,7 @@ class _JadwalKelasPageState extends State<JadwalKelasPage> {
 
   @override
   Widget build(BuildContext context) {
-    final indexHariIni = (DateTime.now().weekday - 1).clamp(0, 5);
+    final indexHariIni = DateTime.now().weekday - 1;
     return DefaultTabController(
       length: _hari.length,
       initialIndex: indexHariIni,

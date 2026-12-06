@@ -12,7 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Storage: bucket privat `bukti-absensi-guru` (foto) dan `surat` (surat izin/dokter).
 ///          File disimpan di folder ber-nama id guru: `<uid>/...` (sama seperti bucket rapor).
 class GuruRepository {
-  static const _hari = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
+  static const _hari = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'];
 
   String get _uid => supabase.auth.currentUser!.id;
 
@@ -31,7 +31,6 @@ class GuruRepository {
   /// Jadwal mengajar guru yang login pada hari ini, beserta status absensinya.
   Future<List<Jadwal>> getJadwalHariIni() async {
     final hariIni = DateTime.now();
-    if (hariIni.weekday == DateTime.sunday) return [];
     final ta = await _tahunAjaranAktif();
 
     final jadwal = await supabase
