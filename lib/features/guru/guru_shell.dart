@@ -5,7 +5,7 @@ import 'package:schoolcare/features/guru/pages/tugas_page.dart';
 import 'package:schoolcare/shared/widgets/app_bottom_nav.dart';
 
 /// Kerangka tampilan Guru (route '/guru'): navigasi bawah 3 tab.
-///   Jadwal → absensi mengajar, berita acara, daftar siswa + catatan
+///   Jadwal → absensi mengajar, berita acara, absensi siswa per jam
 ///   Tugas  → tambah/ubah/hapus tugas, deadline, penilaian
 ///   Profil → guru wali kelas membuka "Menu Wali Kelas" dari sini
 class GuruShell extends StatefulWidget {
