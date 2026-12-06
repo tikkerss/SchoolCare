@@ -5,7 +5,7 @@ import 'package:schoolcare/features/orang_tua/data/ortu_repository.dart';
 import 'package:schoolcare/features/orang_tua/widgets/ortu_ui.dart';
 import 'package:schoolcare/shared/widgets/ticket_card.dart';
 
-/// Tab Akademik: ringkasan + Tugas · Ujian · Nilai · Rapor.
+/// Tab Akademik: ringkasan + Tugas · Ujian · Info (pengumuman guru mapel) · Nilai · Rapor.
 class AkademikTab extends StatefulWidget {
   const AkademikTab({super.key, required this.anak});
 
@@ -23,6 +23,8 @@ class _AkademikTabState extends State<AkademikTab> {
   late final Future<List<Tugas>>? _tugas = _kelasId == null ? null : _repo.getTugas(widget.anak.kelasId!);
   late final Future<List<Ujian>>? _ujian = _kelasId == null ? null : _repo.getUjian(widget.anak.kelasId!);
   late final Future<List<Nilai>> _nilai = _repo.getNilai(widget.anak.siswaId);
+  late final Future<List<String>> _mapelKelas =
+      _kelasId == null ? Future.value(<String>[]) : _repo.getMapelKelas(_kelasId!);
   late final Future<(List<Nilai>, List<Tugas>, List<Ujian>)> _ringkasan = (_nilai, _tugas!, _ujian!).wait;
 
   @override
@@ -34,7 +36,7 @@ class _AkademikTabState extends State<AkademikTab> {
     final anak = widget.anak;
 
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Column(children: [
         Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 12), child: _statistik()),
         Padding(
@@ -54,9 +56,12 @@ class _AkademikTabState extends State<AkademikTab> {
               indicatorSize: TabBarIndicatorSize.tab,
               overlayColor: WidgetStatePropertyAll(AppColors.pink.withValues(alpha: 0.08)),
               indicator: BoxDecoration(color: AppColors.pink, borderRadius: BorderRadius.circular(10)),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
               tabs: const [
                 Tab(text: 'Tugas', height: 36),
                 Tab(text: 'Ujian', height: 36),
+                Tab(text: 'Info', height: 36),
                 Tab(text: 'Nilai', height: 36),
                 Tab(text: 'Rapor', height: 36),
               ],
@@ -69,13 +74,24 @@ class _AkademikTabState extends State<AkademikTab> {
               awal: _tugas,
               muat: () => _repo.getTugas(kelasId),
               pesanKosong: 'Belum ada tugas.',
+              mapelDari: (t) => t.mapel,
+              daftarMapel: _mapelKelas,
               builder: _daftarTugas,
             ),
             _SubTab<Ujian>(
               awal: _ujian,
               muat: () => _repo.getUjian(kelasId),
               pesanKosong: 'Belum ada jadwal ujian.',
+              mapelDari: (u) => u.mapel,
+              daftarMapel: _mapelKelas,
               builder: _daftarUjian,
+            ),
+            _SubTab<PengumumanKelas>(
+              muat: () => _repo.getPengumumanKelas(kelasId),
+              pesanKosong: 'Belum ada pengumuman dari guru.',
+              mapelDari: (p) => p.mapel,
+              daftarMapel: _mapelKelas,
+              builder: _daftarPengumuman,
             ),
             _SubTab<Nilai>(
               awal: _nilai,
@@ -175,6 +191,70 @@ class _AkademikTabState extends State<AkademikTab> {
                 onPressed: () => OrtuLink.buka(t.lampiranUrl!),
               ),
             ],
+          ],
+        ),
+      );
+
+  // ------------------------------------------------------------ Pengumuman
+  static Widget _daftarPengumuman(BuildContext context, List<PengumumanKelas> list) => ListView.separated(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+        itemCount: list.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (context, i) {
+          final p = list[i];
+          return SoftCard(
+            onTap: () => _detailPengumuman(context, p),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                _BadgeMapel(p.mapel),
+                const Spacer(),
+                Text(OrtuFmt.tanggal(p.dibuat), style: _ket),
+              ]),
+              const SizedBox(height: 8),
+              Text(p.judul, style: _judul),
+              const SizedBox(height: 2),
+              Text(p.isi, style: _ket, maxLines: 2, overflow: TextOverflow.ellipsis),
+              if (p.diperlukanPada != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Diperlukan ${OrtuFmt.hari(p.diperlukanPada!)}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: p.lewat ? AppColors.inkMuted : AppColors.pink,
+                  ),
+                ),
+              ],
+            ]),
+          );
+        },
+      );
+
+  static void _detailPengumuman(BuildContext context, PengumumanKelas p) => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (_) => ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          children: [
+            Align(alignment: Alignment.centerLeft, child: _BadgeMapel(p.mapel)),
+            const SizedBox(height: 8),
+            Text(p.judul, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(
+              [if (p.guru != null) p.guru!, 'Dibagikan ${OrtuFmt.tanggal(p.dibuat)}'].join(' · '),
+              style: _ket,
+            ),
+            if (p.diperlukanPada != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Diperlukan pada: ${OrtuFmt.hari(p.diperlukanPada!)}',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.pink),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Text(p.isi, style: const TextStyle(fontSize: 14, height: 1.4)),
           ],
         ),
       );
@@ -368,13 +448,19 @@ class _KartuLipat extends StatelessWidget {
 /// Satu sub-tab berisi daftar data. Data tetap tersimpan saat pindah sub-tab,
 /// dan bisa ditarik ke bawah untuk memuat ulang.
 class _SubTab<T> extends StatefulWidget {
-  const _SubTab({required this.muat, required this.builder, required this.pesanKosong, this.awal});
+  const _SubTab({required this.muat, required this.builder, required this.pesanKosong, this.awal, this.mapelDari, this.daftarMapel});
 
   /// Data awal yang sudah dimuat induk (opsional). Muat ulang selalu memanggil [muat].
   final Future<List<T>>? awal;
   final Future<List<T>> Function() muat;
   final Widget Function(BuildContext context, List<T> data) builder;
   final String pesanKosong;
+
+  /// Kalau diisi, muncul dropdown filter mapel ("Semua mapel" = bawaan).
+  final String Function(T item)? mapelDari;
+
+  /// Semua mapel di kelas, supaya pilihan dropdown lengkap walau datanya masih kosong.
+  final Future<List<String>>? daftarMapel;
 
   @override
   State<_SubTab<T>> createState() => _SubTabState<T>();
@@ -386,7 +472,79 @@ class _SubTabState<T> extends State<_SubTab<T>> with AutomaticKeepAliveClientMix
   @override
   bool get wantKeepAlive => true;
 
-  void _muatUlang() => setState(() => _future = widget.muat());
+  /// Mapel yang dipilih di filter; null = semua mapel.
+  String? _mapel;
+  List<String> _mapelKelas = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    widget.daftarMapel?.then((m) {
+      if (mounted) {
+        setState(() {
+          _mapelKelas = m;
+        });
+      }
+    });
+  }
+
+  // Kurung kurawal penting: setState tidak boleh mengembalikan Future.
+  void _muatUlang() {
+    setState(() {
+      _future = widget.muat();
+    });
+  }
+
+  Widget _isi(BuildContext context, List<T> data) {
+    final ambil = widget.mapelDari;
+    if (ambil == null) return widget.builder(context, data);
+
+    final semuaMapel = {..._mapelKelas, ...data.map(ambil)}.toList()..sort();
+    final dipilih = semuaMapel.contains(_mapel) ? _mapel : null;
+    final tampil = dipilih == null ? data : data.where((x) => ambil(x) == dipilih).toList();
+
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.softPink, width: 1.5),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String?>(
+              value: dipilih,
+              isExpanded: true,
+              icon: const Icon(Icons.filter_list, color: AppColors.pink),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink),
+              items: [
+                const DropdownMenuItem<String?>(value: null, child: Text('Semua mata pelajaran')),
+                for (final m in semuaMapel) DropdownMenuItem<String?>(value: m, child: Text(m)),
+              ],
+              onChanged: (v) => setState(() {
+                _mapel = v;
+              }),
+            ),
+          ),
+        ),
+      ),
+      Expanded(
+        child: tampil.isEmpty
+            // Tetap bisa ditarik untuk memuat ulang.
+            ? ListView(children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 48),
+                  child: KosongView(
+                    pesan: dipilih == null ? widget.pesanKosong : 'Belum ada data untuk mata pelajaran $dipilih.',
+                  ),
+                ),
+              ])
+            : widget.builder(context, tampil),
+      ),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -399,9 +557,10 @@ class _SubTabState<T> extends State<_SubTab<T>> with AutomaticKeepAliveClientMix
       child: TungguData<List<T>>(
         future: _future,
         onCobaLagi: _muatUlang,
-        kosong: (d) => d.isEmpty,
+        // Kalau ada filter mapel, data kosong ditangani _isi supaya dropdown tetap tampil.
+        kosong: widget.mapelDari == null ? (d) => d.isEmpty : null,
         pesanKosong: widget.pesanKosong,
-        builder: widget.builder,
+        builder: _isi,
       ),
     );
   }

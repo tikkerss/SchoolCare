@@ -203,6 +203,37 @@ class OrtuRepository {
     return rows.map(Ujian.fromJson).toList();
   }
 
+  /// Nama semua mata pelajaran di kelas anak (dari jadwal), untuk pilihan filter.
+  Future<List<String>> getMapelKelas(String kelasId) async {
+    try {
+      final rows = await supabase.from('jadwal_pelajaran').select('mata_pelajaran(nama)').eq('kelas_id', kelasId);
+      final nama = <String>{
+        for (final r in rows)
+          if (r['mata_pelajaran']?['nama'] != null) r['mata_pelajaran']['nama'] as String,
+      };
+      return nama.toList()..sort();
+    } catch (e) {
+      debugPrint('getMapelKelas: $e');
+      return [];
+    }
+  }
+
+  /// Pengumuman guru mapel untuk kelas anak, terbaru di atas.
+  /// Kalau tabel pengumuman_kelas belum dibuat Backend, hasilnya kosong (tidak error).
+  Future<List<PengumumanKelas>> getPengumumanKelas(String kelasId) async {
+    try {
+      final rows = await supabase
+          .from('pengumuman_kelas')
+          .select('id, judul, isi, diperlukan_pada, created_at, mata_pelajaran(nama), guru:profiles!guru_id(nama_lengkap)')
+          .eq('kelas_id', kelasId)
+          .order('created_at', ascending: false);
+      return rows.map(PengumumanKelas.fromJson).toList();
+    } catch (e) {
+      debugPrint('getPengumumanKelas: $e');
+      return [];
+    }
+  }
+
   Future<List<Nilai>> getNilai(String siswaId) async {
     final rows = await supabase
         .from('nilai')

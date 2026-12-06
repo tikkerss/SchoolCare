@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:schoolcare/core/config/supabase_config.dart';
 import 'package:schoolcare/core/utils/fmt.dart';
 import 'package:schoolcare/features/guru/models/tugas.dart';
@@ -72,7 +73,22 @@ class TugasRepository {
         .eq('guru_id', _uid)
         .inFilter('jenis', JenisPenilaian.ulangan)
         .eq('kelas.tahun_ajaran_id', ta.id);
-    if (tugas.isEmpty && ujian.isEmpty) return [];
+    // Pengumuman kelas. Kalau tabelnya belum dibuat Backend, tugas & ulangan tetap tampil.
+    var pengumuman = <Map<String, dynamic>>[];
+    try {
+      pengumuman = await supabase
+          .from('pengumuman_kelas')
+          .select(
+            'id, judul, isi, diperlukan_pada, created_at, kelas_id, mapel_id, '
+            'kelas!inner(nama_kelas, tahun_ajaran_id), mata_pelajaran(nama)',
+          )
+          .eq('guru_id', _uid)
+          .eq('kelas.tahun_ajaran_id', ta.id);
+    } catch (e) {
+      debugPrint('TugasRepository pengumuman_kelas: $e');
+    }
+    final daftarPengumuman = [for (final r in pengumuman) TugasGuru.fromPengumuman(r)];
+    if (tugas.isEmpty && ujian.isEmpty) return daftarPengumuman..sort((x, y) => y.tenggat.compareTo(x.tenggat));
 
     // jumlah siswa yang sudah dinilai per tugas / ulangan
     final dinilai = <String, int>{};
@@ -110,14 +126,16 @@ class TugasRepository {
         TugasGuru.fromJson(r, dinilai: dinilai[r['id']] ?? 0, jumlahSiswa: perKelas[r['kelas_id']] ?? 0),
       for (final r in ujian)
         TugasGuru.fromUjian(r, dinilai: dinilai[r['id']] ?? 0, jumlahSiswa: perKelas[r['kelas_id']] ?? 0),
+      ...daftarPengumuman,
     ]..sort((x, y) => y.tenggat.compareTo(x.tenggat));
     return hasil;
   }
 
-  /// Membuat ([id] = null) atau mengubah tugas / ulangan.
+  /// Membuat ([id] = null) atau mengubah tugas / ulangan / pengumuman.
   /// [jenis] 'tugas' → tabel tugas ([tenggat] = deadline);
-  /// 'ulangan_harian' | 'uts' | 'uas' → tabel ujian ([tenggat] = tanggal ulangan, [deskripsi] = materi).
-  /// Jenis tidak bisa berpindah antara tugas dan ulangan setelah dibuat.
+  /// 'ulangan_harian' | 'uts' | 'uas' → tabel ujian ([tenggat] = tanggal ulangan, [deskripsi] = materi);
+  /// 'pengumuman' → tabel pengumuman_kelas ([deskripsi] = isi, [diperlukanPada] opsional, [tenggat] diabaikan).
+  /// Kelompoknya (tugas / ulangan / pengumuman) tidak bisa berpindah setelah dibuat.
   Future<void> simpanTugas({
     String? id,
     String jenis = JenisPenilaian.tugas,
@@ -125,7 +143,26 @@ class TugasRepository {
     required String judul,
     String? deskripsi,
     required DateTime tenggat,
+    DateTime? diperlukanPada,
   }) async {
+    if (jenis == JenisPenilaian.pengumuman) {
+      final data = {
+        'kelas_id': kelasMapel.kelasId,
+        'mapel_id': kelasMapel.mapelId,
+        'judul': judul,
+        'isi': deskripsi ?? '',
+        'diperlukan_pada': diperlukanPada == null ? null : Fmt.db(diperlukanPada),
+      };
+      if (id == null) {
+        await supabase.from('pengumuman_kelas').insert({...data, 'guru_id': _uid});
+        return;
+      }
+      final hasil =
+          await supabase.from('pengumuman_kelas').update(data).eq('id', id).eq('guru_id', _uid).select('id');
+      if (hasil.isEmpty) throw Exception('Tidak bisa diubah.');
+      return;
+    }
+
     final ulangan = jenis != JenisPenilaian.tugas;
     final isi = (deskripsi == null || deskripsi.isEmpty) ? null : deskripsi;
     final tabel = ulangan ? 'ujian' : 'tugas';
@@ -153,9 +190,9 @@ class TugasRepository {
     await supabase.from('nilai').update({'judul': judul, 'jenis': jenis}).eq(ulangan ? 'ujian_id' : 'tugas_id', id);
   }
 
-  /// Menghapus tugas / ulangan beserta nilainya.
+  /// Menghapus tugas / ulangan beserta nilainya, atau pengumuman.
   Future<void> hapusTugas(TugasGuru tugas) async {
-    await supabase.from('nilai').delete().eq(tugas.kolomNilai, tugas.id);
+    if (tugas.dinilaiSiswa) await supabase.from('nilai').delete().eq(tugas.kolomNilai, tugas.id);
     final hasil = await supabase.from(tugas.tabel).delete().eq('id', tugas.id).eq('guru_id', _uid).select('id');
     if (hasil.isEmpty) throw Exception('Tidak bisa dihapus.');
   }

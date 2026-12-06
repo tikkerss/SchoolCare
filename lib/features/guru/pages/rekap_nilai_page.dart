@@ -4,6 +4,7 @@ import 'package:schoolcare/core/theme/app_colors.dart';
 import 'package:schoolcare/features/guru/data/rekap_nilai_repository.dart';
 import 'package:schoolcare/features/guru/models/rekap_nilai.dart';
 import 'package:schoolcare/features/guru/models/tugas.dart';
+import 'package:schoolcare/features/guru/widgets/pilih_mapel_kelas.dart';
 import 'package:schoolcare/shared/widgets/permukaan.dart';
 import 'package:schoolcare/shared/widgets/section_header.dart';
 import 'package:schoolcare/shared/widgets/state_views.dart';
@@ -27,6 +28,9 @@ class _RekapNilaiPageState extends State<RekapNilaiPage> {
   RekapNilai? _rekap; // null = sedang dimuat
   bool _gagal = false;
   bool _menyimpan = false;
+
+  /// Naik setiap kali pindah kelas dibatalkan, supaya pilihan mapel/kelas kembali seperti semula.
+  int _versiPilihan = 0;
   final _kolom = <String, TextEditingController>{};
 
   @override
@@ -97,7 +101,11 @@ class _RekapNilaiPageState extends State<RekapNilaiPage> {
           ],
         ),
       );
-      if (lanjut != true || !mounted) return;
+      if (lanjut != true) {
+        if (mounted) setState(() => _versiPilihan++);
+        return;
+      }
+      if (!mounted) return;
     }
     _muatRekap(km);
   }
@@ -169,18 +177,13 @@ class _RekapNilaiPageState extends State<RekapNilaiPage> {
           builder: (context, pilihan) => ListView(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
             children: [
-              DropdownButtonFormField<String>(
+              PilihMapelKelas(
                 // key: kalau pindah kelas dibatalkan, pilihan kembali ke kelas yang sedang tampil
-                key: ValueKey(_km?.kunci),
-                initialValue: _km?.kunci ?? pilihan.first.kunci,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Kelas & mata pelajaran'),
-                items: [
-                  for (final k in pilihan)
-                    DropdownMenuItem(value: k.kunci, child: Text(k.label, overflow: TextOverflow.ellipsis)),
-                ],
-                onChanged: (v) {
-                  final km = pilihan.where((k) => k.kunci == v).firstOrNull;
+                key: ValueKey('${_km?.kunci}-$_versiPilihan'),
+                pilihan: pilihan,
+                kunci: _km?.kunci ?? pilihan.first.kunci,
+                pilihKelasPertama: true,
+                onChanged: (km) {
                   if (km != null) _gantiKelas(km);
                 },
               ),

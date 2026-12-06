@@ -140,6 +140,31 @@ class Ujian {
       tanggal = DateTime.parse(j['tanggal']);
 }
 
+/// Pengumuman guru mapel untuk kelas anak (tabel pengumuman_kelas), mis. "Membawa baju putih".
+class PengumumanKelas {
+  final String id, judul, isi, mapel;
+  final String? guru;
+
+  /// Opsional: barang/kegiatan diperlukan pada tanggal ini.
+  final DateTime? diperlukanPada;
+  final DateTime dibuat;
+
+  PengumumanKelas.fromJson(Map<String, dynamic> j)
+    : id = j['id'],
+      judul = j['judul'],
+      isi = j['isi'],
+      mapel = j['mata_pelajaran']['nama'],
+      guru = j['guru']?['nama_lengkap'],
+      diperlukanPada = j['diperlukan_pada'] == null ? null : DateTime.parse(j['diperlukan_pada']),
+      dibuat = DateTime.parse(j['created_at']).toLocal();
+
+  /// Tanggal diperlukannya sudah lewat (hari ini belum dianggap lewat).
+  bool get lewat {
+    final n = DateTime.now();
+    return diperlukanPada?.isBefore(DateTime(n.year, n.month, n.day)) ?? false;
+  }
+}
+
 class Nilai {
   final String id, judul, jenis, mapel, semester;
   final double nilai;

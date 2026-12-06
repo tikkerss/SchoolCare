@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:schoolcare/core/theme/app_colors.dart';
-import 'package:schoolcare/core/utils/fmt.dart';
 import 'package:schoolcare/features/guru/data/tugas_repository.dart';
 import 'package:schoolcare/features/guru/models/tugas.dart';
 import 'package:schoolcare/features/guru/pages/tugas_form_page.dart';
@@ -34,7 +33,7 @@ class _TugasDetailPageState extends State<TugasDetailPage> {
   @override
   void initState() {
     super.initState();
-    _muatNilai();
+    if (widget.tugas.dinilaiSiswa) _muatNilai(); // pengumuman tidak dinilai
   }
 
   @override
@@ -161,13 +160,13 @@ class _TugasDetailPageState extends State<TugasDetailPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Detail ${t.ulangan ? 'Ulangan' : 'Tugas'}'),
+        title: Text('Detail ${t.kelompok.label}'),
         actions: [
           IconButton(tooltip: 'Ubah', icon: const Icon(Icons.edit_outlined), onPressed: _ubah),
           IconButton(tooltip: 'Hapus', icon: const Icon(Icons.delete_outline), onPressed: _hapus),
         ],
       ),
-      bottomNavigationBar: _siswa == null || _siswa!.isEmpty
+      bottomNavigationBar: !t.dinilaiSiswa || _siswa == null || _siswa!.isEmpty
           ? null
           : BilahBawahPutih(
               child: Padding(
@@ -197,7 +196,14 @@ class _TugasDetailPageState extends State<TugasDetailPage> {
               children: [
                 StatusPill(label: t.mapel, gaya: GayaChip.softPink),
                 const SizedBox(width: 6),
-                StatusPill(label: t.labelJenis, gaya: t.ulangan ? GayaChip.orange : GayaChip.softYellow),
+                StatusPill(
+                  label: t.labelJenis,
+                  gaya: switch (t.kelompok) {
+                    KelompokTugas.tugas => GayaChip.softYellow,
+                    KelompokTugas.ulangan => GayaChip.orange,
+                    KelompokTugas.pengumuman => GayaChip.softPink,
+                  },
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text('Kelas ${t.namaKelas}', style: const TextStyle(fontSize: 13, color: AppColors.inkMuted)),
@@ -211,8 +217,7 @@ class _TugasDetailPageState extends State<TugasDetailPage> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    '${t.ulangan ? 'Tanggal ${Fmt.hari(t.tenggat)}' : 'Deadline ${Fmt.waktu(t.tenggat)}'}'
-                    '${t.lewat ? ' (sudah lewat)' : ''}',
+                    '${t.keteranganTanggal}${t.lewat ? ' (sudah lewat)' : ''}',
                     style: TextStyle(
                       fontSize: 13,
                       color: t.lewat ? AppColors.pink : AppColors.ink,
@@ -234,6 +239,8 @@ class _TugasDetailPageState extends State<TugasDetailPage> {
                 ),
               ),
             ],
+            // ---- penilaian (tidak ada untuk pengumuman)
+            if (t.dinilaiSiswa) ...[
             SectionHeader(_siswa == null ? 'Penilaian' : 'Penilaian ($_jumlahTerisi/${_siswa!.length} dinilai)'),
             if (_gagal)
               ErrorView(onRetry: _muatNilai)
@@ -277,6 +284,7 @@ class _TugasDetailPageState extends State<TugasDetailPage> {
                   ],
                 ),
               ),
+            ],
             ],
           ],
         ),

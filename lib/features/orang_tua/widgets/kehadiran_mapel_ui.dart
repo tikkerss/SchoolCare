@@ -97,7 +97,11 @@ class _KehadiranMapelSectionState extends State<KehadiranMapelSection> {
   void initState() {
     super.initState();
     void muatUlang() {
-      if (mounted) setState(() => _future = _muat());
+      if (mounted) {
+        setState(() {
+          _future = _muat();
+        });
+      }
     }
 
     // Catatan guru mapel berubah, atau absen pagi berubah (mempengaruhi tanda "perlu diperhatikan").
@@ -159,7 +163,7 @@ class _KehadiranMapelSectionState extends State<KehadiranMapelSection> {
           if (baris.isEmpty)
             const _KosongMapel()
           else ...[
-            Text('Tercatat masuk di $masuk dari ${baris.length} jam yang diabsen guru mapel.', style: redup),
+            Text('Tercatat masuk di $masuk dari ${baris.length} jam yang diabsen guru mata pelajaran.', style: redup),
             const SizedBox(height: 2),
             Text('Info dari guru mapel. Kehadiran resmi tetap mengikuti absen pagi wali kelas.', style: redup),
             const SizedBox(height: 10),

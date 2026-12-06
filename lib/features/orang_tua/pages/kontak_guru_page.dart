@@ -22,7 +22,11 @@ class _KontakGuruPageState extends State<KontakGuruPage> {
     return kelasId == null ? Future.value(<KontakGuru>[]) : _repo.getKontakGuru(kelasId);
   }
 
-  void _muatUlang() => setState(() => _future = _muat());
+  void _muatUlang() {
+    setState(() {
+      _future = _muat();
+    });
+  }
 
   Future<void> _chat(KontakGuru k) async {
     final a = widget.anak;

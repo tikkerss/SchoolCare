@@ -7,7 +7,7 @@ import 'package:schoolcare/shared/widgets/app_bottom_nav.dart';
 
 /// Kerangka tampilan Guru (route '/guru'): navigasi bawah 4 tab.
 ///   Jadwal → absensi mengajar, berita acara, absensi siswa per jam
-///   Tugas  → tugas & ulangan (harian / UTS / UAS): tambah/ubah/hapus, penilaian
+///   Info Kelas → tugas, ulangan (harian / UTS / UAS), dan pengumuman kelas; penilaian
 ///   Nilai  → rekap nilai per kelas & mapel + input nilai final untuk rapor
 ///   Profil → guru wali kelas membuka "Menu Wali Kelas" dari sini
 class GuruShell extends StatefulWidget {
@@ -37,7 +37,7 @@ class _GuruShellState extends State<GuruShell> {
         onTap: (i) => setState(() => _index = i),
         items: const [
           AppBottomNavItem(ikon: Icons.calendar_today_outlined, label: 'Jadwal'),
-          AppBottomNavItem(ikon: Icons.assignment_outlined, label: 'Tugas'),
+          AppBottomNavItem(ikon: Icons.assignment_outlined, label: 'Info Kelas'),
           AppBottomNavItem(ikon: Icons.grading_outlined, label: 'Nilai'),
           AppBottomNavItem(ikon: Icons.person_outline, label: 'Profil'),
         ],
