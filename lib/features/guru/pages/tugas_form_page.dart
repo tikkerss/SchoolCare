@@ -6,7 +6,8 @@ import 'package:schoolcare/features/guru/models/tugas.dart';
 import 'package:schoolcare/shared/widgets/permukaan.dart';
 import 'package:schoolcare/shared/widgets/state_views.dart';
 
-/// Form tambah / ubah tugas. Kembali dengan `true` kalau tersimpan.
+/// Form tambah / ubah tugas atau ulangan (harian / UTS / UAS).
+/// Kembali dengan `true` kalau tersimpan.
 class TugasFormPage extends StatefulWidget {
   const TugasFormPage({super.key, this.tugas});
 
@@ -25,9 +26,16 @@ class _TugasFormPageState extends State<TugasFormPage> {
 
   late String? _kunci = widget.tugas?.kelasMapel.kunci;
   late DateTime _tenggat = widget.tugas?.tenggat ?? _besokJam20();
+  late String _jenis = widget.tugas?.jenis ?? JenisPenilaian.tugas;
   bool _menyimpan = false;
 
   bool get _ubah => widget.tugas != null;
+  bool get _ulangan => _jenis != JenisPenilaian.tugas;
+
+  /// Pindah antara tugas ↔ ulangan hanya saat membuat baru (tabelnya berbeda).
+  void _pilihUlangan(bool ulangan) => setState(() {
+        _jenis = ulangan ? JenisPenilaian.ulanganHarian : JenisPenilaian.tugas;
+      });
 
   static DateTime _besokJam20() {
     final n = DateTime.now();
@@ -58,6 +66,10 @@ class _TugasFormPageState extends State<TugasFormPage> {
       lastDate: sekarang.add(const Duration(days: 365)),
     );
     if (tgl == null || !mounted) return;
+    if (_ulangan) {
+      setState(() => _tenggat = DateTime(tgl.year, tgl.month, tgl.day));
+      return;
+    }
     final jam = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_tenggat));
     setState(() {
       final j = jam ?? TimeOfDay.fromDateTime(_tenggat);
@@ -70,6 +82,7 @@ class _TugasFormPageState extends State<TugasFormPage> {
     try {
       await _repo.simpanTugas(
         id: widget.tugas?.id,
+        jenis: _jenis,
         kelasMapel: pilihan.firstWhere((k) => k.kunci == _kunci),
         judul: _judul.text.trim(),
         deskripsi: _deskripsi.text.trim(),
@@ -77,12 +90,12 @@ class _TugasFormPageState extends State<TugasFormPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(_ubah ? 'Tugas diperbarui.' : 'Tugas ditambahkan.')));
+          .showSnackBar(SnackBar(content: Text('${JenisPenilaian.label(_jenis)} ${_ubah ? 'diperbarui' : 'ditambahkan'}.')));
       Navigator.pop(context, true);
     } catch (e) {
       debugPrint('TugasFormPage: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gagal menyimpan tugas.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gagal menyimpan.')));
       }
     } finally {
       if (mounted) setState(() => _menyimpan = false);
@@ -92,7 +105,7 @@ class _TugasFormPageState extends State<TugasFormPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_ubah ? 'Ubah Tugas' : 'Tambah Tugas')),
+      appBar: AppBar(title: Text('${_ubah ? 'Ubah' : 'Tambah'} ${_ulangan ? 'Ulangan' : 'Tugas'}')),
       body: LembarPutih(
         child: AsyncView<List<KelasMapel>>(
           future: _pilihan,
@@ -100,12 +113,39 @@ class _TugasFormPageState extends State<TugasFormPage> {
             _pilihan = _muatPilihan();
           }),
           isEmpty: (list) => list.isEmpty,
-          emptyMessage: 'Anda belum punya jadwal mengajar di semester ini, jadi belum bisa membuat tugas.',
+          emptyMessage: 'Anda belum punya jadwal mengajar di semester ini, jadi belum bisa membuat tugas atau ulangan.',
           builder: (context, pilihan) {
             final bisaSimpan = _kunci != null && _judul.text.trim().isNotEmpty && !_menyimpan;
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
               children: [
+                // ---- jenis: tugas / ulangan (harian, UTS, UAS)
+                if (!_ubah) ...[
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Tugas'), icon: Icon(Icons.assignment_outlined)),
+                      ButtonSegment(value: true, label: Text('Ulangan'), icon: Icon(Icons.quiz_outlined)),
+                    ],
+                    selected: {_ulangan},
+                    onSelectionChanged: (v) => _pilihUlangan(v.first),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (_ulangan) ...[
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final j in JenisPenilaian.ulangan)
+                        ChoiceChip(
+                          label: Text(JenisPenilaian.label(j)),
+                          selected: _jenis == j,
+                          onSelected: (_) => setState(() => _jenis = j),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                ] else if (!_ubah)
+                  const SizedBox(height: 4),
                 DropdownButtonFormField<String>(
                   initialValue: pilihan.any((k) => k.kunci == _kunci) ? _kunci : null,
                   isExpanded: true,
@@ -123,15 +163,20 @@ class _TugasFormPageState extends State<TugasFormPage> {
                 TextField(
                   controller: _judul,
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(labelText: 'Judul tugas'),
+                  decoration: InputDecoration(
+                    labelText: _ulangan ? 'Judul ulangan' : 'Judul tugas',
+                    hintText: _ulangan ? 'Contoh: Ulangan Bab 1 Bilangan Bulat' : null,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 TextField(
                   controller: _deskripsi,
                   maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Petunjuk (opsional)',
-                    hintText: 'Contoh: kerjakan buku paket hal. 25 no. 1–10',
+                  decoration: InputDecoration(
+                    labelText: _ulangan ? 'Materi (opsional)' : 'Petunjuk (opsional)',
+                    hintText: _ulangan
+                        ? 'Contoh: Bab 1 – Bab 2, pelajari latihan soal hal. 30'
+                        : 'Contoh: kerjakan buku paket hal. 25 no. 1–10',
                     alignLabelWithHint: true,
                   ),
                 ),
@@ -143,8 +188,8 @@ class _TugasFormPageState extends State<TugasFormPage> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   leading: const Icon(Icons.event_outlined),
-                  title: const Text('Deadline'),
-                  subtitle: Text(Fmt.waktu(_tenggat)),
+                  title: Text(_ulangan ? 'Tanggal ulangan' : 'Deadline'),
+                  subtitle: Text(_ulangan ? Fmt.hari(_tenggat) : Fmt.waktu(_tenggat)),
                   trailing: const Icon(Icons.edit_calendar_outlined, color: AppColors.pink),
                   onTap: _pilihTanggal,
                 ),
@@ -153,7 +198,7 @@ class _TugasFormPageState extends State<TugasFormPage> {
                   onPressed: bisaSimpan ? () => _simpan(pilihan) : null,
                   child: _menyimpan
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                      : Text(_ubah ? 'Simpan Perubahan' : 'Tambah Tugas'),
+                      : Text(_ubah ? 'Simpan Perubahan' : 'Tambah ${_ulangan ? 'Ulangan' : 'Tugas'}'),
                 ),
               ],
             );

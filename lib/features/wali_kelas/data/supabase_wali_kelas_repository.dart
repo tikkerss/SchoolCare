@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:schoolcare/core/config/supabase_config.dart';
 import 'package:schoolcare/core/utils/fmt.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -248,18 +249,67 @@ class SupabaseKontakRepository implements KontakRepository {
 // =====================================================================
 // RAPOR
 // =====================================================================
-typedef _TahunAjaran = ({String id, String nama, String semester});
+typedef _TahunAjaran = ({String id, String nama, String semester, DateTime mulai, DateTime selesai});
 
 class SupabaseRaporRepository implements RaporRepository {
   Future<_TahunAjaran> _tahunAjaranAktif() async {
     final row = await supabase
         .from('tahun_ajaran')
-        .select('id, nama, semester_aktif')
+        .select('id, nama, semester_aktif, tanggal_mulai, tanggal_selesai')
         .eq('is_active', true)
         .maybeSingle();
     if (row == null) throw Exception('Belum ada tahun ajaran aktif. Hubungi pihak sekolah.');
-    return (id: row['id'] as String, nama: row['nama'] as String, semester: row['semester_aktif'] as String);
+    return (
+      id: row['id'] as String,
+      nama: row['nama'] as String,
+      semester: row['semester_aktif'] as String,
+      mulai: DateTime.parse(row['tanggal_mulai'] as String),
+      selesai: DateTime.parse(row['tanggal_selesai'] as String),
+    );
   }
+
+  /// Rentang tanggal semester aktif. Tabel tahun_ajaran hanya menyimpan awal & akhir
+  /// tahun ajaran, jadi: ganjil = awal tahun ajaran s.d. 31 Desember,
+  /// genap = 1 Januari s.d. akhir tahun ajaran.
+  static ({DateTime mulai, DateTime selesai}) _rentangSemester(_TahunAjaran ta) {
+    if (ta.semester == 'ganjil') {
+      final akhirTahun = DateTime(ta.mulai.year, 12, 31);
+      return (mulai: ta.mulai, selesai: akhirTahun.isBefore(ta.selesai) ? akhirTahun : ta.selesai);
+    }
+    final awalTahun = DateTime(ta.selesai.year, 1, 1);
+    return (mulai: awalTahun.isAfter(ta.mulai) ? awalTahun : ta.mulai, selesai: ta.selesai);
+  }
+
+  /// Rekap kehadiran satu siswa selama semester aktif, dari absensi pagi (absensi_siswa).
+  Future<RekapKehadiran> _hitungKehadiran(String siswaId, _TahunAjaran ta) async {
+    final r = _rentangSemester(ta);
+    final rows = await supabase
+        .from('absensi_siswa')
+        .select('status')
+        .eq('siswa_id', siswaId)
+        .gte('tanggal', Fmt.db(r.mulai))
+        .lte('tanggal', Fmt.db(r.selesai));
+    var hadir = 0, izinSakit = 0, alpa = 0;
+    for (final a in rows) {
+      switch (a['status'] as String) {
+        case 'hadir' || 'terlambat':
+          hadir++;
+        case 'izin' || 'sakit':
+          izinSakit++;
+        case 'alpa':
+          alpa++;
+      }
+    }
+    return RekapKehadiran(hadir: hadir, izinSakit: izinSakit, alpa: alpa);
+  }
+
+  static Map<String, dynamic> _kolomKehadiran(RekapKehadiran? k) => k == null
+      ? const {}
+      : {'jumlah_hadir': k.hadir, 'jumlah_izin_sakit': k.izinSakit, 'jumlah_alpa': k.alpa};
+
+  /// Kolom jumlah_* baru ada setelah migration 20261210000000_nilai_akhir_rapor.sql dijalankan.
+  /// Sebelum itu, rapor tetap bisa disimpan (tanpa rekap kehadiran).
+  static bool _kolomBelumAda(Object e) => e is PostgrestException && (e.code == 'PGRST204' || e.code == '42703');
 
   /// Filter rapor milik satu siswa pada semester aktif.
   PostgrestFilterBuilder<T> _raporSiswa<T>(PostgrestFilterBuilder<T> q, String siswaId, _TahunAjaran ta) =>
@@ -336,30 +386,28 @@ class SupabaseRaporRepository implements RaporRepository {
       for (final j in jadwal) j['mapel_id'] as String: j['mata_pelajaran']['nama'] as String,
     };
 
-    // Rata-rata nilai tugas & ujian dari guru mapel, sebagai acuan wali kelas.
-    final nilai = await supabase
-        .from('nilai')
-        .select('mapel_id, nilai')
-        .eq('siswa_id', siswaId)
-        .eq('tahun_ajaran_id', ta.id)
-        .eq('semester', ta.semester);
-    final kumpulan = <String, List<double>>{};
-    for (final n in nilai) {
-      kumpulan.putIfAbsent(n['mapel_id'] as String, () => []).add((n['nilai'] as num).toDouble());
-    }
-    double? rataRata(String mapelId) {
-      final list = kumpulan[mapelId];
-      if (list == null || list.isEmpty) return null;
-      return list.reduce((a, b) => a + b) / list.length;
+    // Nilai final dari guru mapel (tab Rekap Nilai guru), sebagai isian awal nilai rapor.
+    // Kalau tabel nilai_akhir belum dibuat Backend, rapor tetap bisa dibuka.
+    final nilaiFinal = <String, double>{};
+    try {
+      final rows = await supabase
+          .from('nilai_akhir')
+          .select('mapel_id, nilai')
+          .eq('siswa_id', siswaId)
+          .eq('tahun_ajaran_id', ta.id)
+          .eq('semester', ta.semester);
+      for (final n in rows) {
+        nilaiFinal[n['mapel_id'] as String] = (n['nilai'] as num).toDouble();
+      }
+    } catch (e) {
+      debugPrint('getRapor nilai_akhir: $e');
     }
 
     final rapor = await _raporSiswa(
       supabase
           .from('rapor')
-          .select(
-            'catatan_wali_kelas, file_url, is_published, diambil_pada, '
-            'rapor_nilai(mapel_id, nilai_akhir, mata_pelajaran(nama))',
-          ),
+          // '*' supaya kolom jumlah_* ikut terbaca kalau migration-nya sudah dijalankan.
+          .select('*, rapor_nilai(mapel_id, nilai_akhir, mata_pelajaran(nama))'),
       siswaId,
       ta,
     ).maybeSingle();
@@ -371,6 +419,17 @@ class SupabaseRaporRepository implements RaporRepository {
       namaMapel.putIfAbsent(mapelId, () => rn['mata_pelajaran']['nama'] as String);
     }
 
+    // Rapor yang sudah terbit memakai angka kehadiran yang tersimpan saat itu;
+    // selain itu dihitung ulang dari absensi pagi.
+    final terbit = (rapor?['is_published'] as bool?) ?? false;
+    final kehadiran = terbit && rapor?['jumlah_hadir'] != null
+        ? RekapKehadiran(
+            hadir: rapor!['jumlah_hadir'] as int,
+            izinSakit: (rapor['jumlah_izin_sakit'] as int?) ?? 0,
+            alpa: (rapor['jumlah_alpa'] as int?) ?? 0,
+          )
+        : await _hitungKehadiran(siswaId, ta);
+
     final daftarMapel = namaMapel.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
     return RaporDetail(
       siswa: _siswaDari(siswaRow),
@@ -381,7 +440,7 @@ class SupabaseRaporRepository implements RaporRepository {
             mapelId: m.key,
             namaMapel: m.value,
             nilaiAkhir: nilaiAkhir[m.key],
-            rataRataGuru: rataRata(m.key),
+            nilaiFinalGuru: nilaiFinal[m.key],
           ),
       ],
       catatanWali: (rapor?['catatan_wali_kelas'] as String?) ?? '',
@@ -390,6 +449,7 @@ class SupabaseRaporRepository implements RaporRepository {
       diambilPada: rapor?['diambil_pada'] == null
           ? null
           : DateTime.parse(rapor!['diambil_pada'] as String).toLocal(),
+      kehadiran: kehadiran,
     );
   }
 
@@ -398,18 +458,26 @@ class SupabaseRaporRepository implements RaporRepository {
     final ta = await _tahunAjaranAktif();
     final siswaRow = await supabase.from('siswa').select('kelas_id').eq('id', rapor.siswa.id).single();
 
-    final row = await supabase
+    final dasar = {
+      'siswa_id': rapor.siswa.id,
+      'kelas_id': siswaRow['kelas_id'],
+      'tahun_ajaran_id': ta.id,
+      'semester': ta.semester,
+      'catatan_wali_kelas': rapor.catatanWali.trim().isEmpty ? null : rapor.catatanWali.trim(),
+      'file_url': rapor.filePdf,
+    };
+    Future<Map<String, dynamic>> upsert(Map<String, dynamic> data) => supabase
         .from('rapor')
-        .upsert({
-          'siswa_id': rapor.siswa.id,
-          'kelas_id': siswaRow['kelas_id'],
-          'tahun_ajaran_id': ta.id,
-          'semester': ta.semester,
-          'catatan_wali_kelas': rapor.catatanWali.trim().isEmpty ? null : rapor.catatanWali.trim(),
-          'file_url': rapor.filePdf,
-        }, onConflict: 'siswa_id,tahun_ajaran_id,semester')
+        .upsert(data, onConflict: 'siswa_id,tahun_ajaran_id,semester')
         .select('id')
         .single();
+    Map<String, dynamic> row;
+    try {
+      row = await upsert({...dasar, ..._kolomKehadiran(rapor.kehadiran)});
+    } catch (e) {
+      if (!_kolomBelumAda(e)) rethrow;
+      row = await upsert(dasar);
+    }
     final raporId = row['id'] as String;
 
     // Nilai disimpan ulang seluruhnya supaya nilai yang dikosongkan ikut terhapus.
@@ -440,15 +508,18 @@ class SupabaseRaporRepository implements RaporRepository {
     final rapor = await getRapor(siswaId);
     if (!rapor.lengkap) throw Exception('Nilai belum lengkap atau PDF belum diunggah.');
     final ta = await _tahunAjaranAktif();
-    await _raporSiswa(
-      supabase.from('rapor').update({
-        'is_published': true,
-        'diterbitkan_pada': DateTime.now().toUtc().toIso8601String(),
-        'diterbitkan_oleh': _uid,
-      }),
-      siswaId,
-      ta,
-    );
+    final dasar = {
+      'is_published': true,
+      'diterbitkan_pada': DateTime.now().toUtc().toIso8601String(),
+      'diterbitkan_oleh': _uid,
+    };
+    try {
+      // angka kehadiran dibekukan saat rapor terbit
+      await _raporSiswa(supabase.from('rapor').update({...dasar, ..._kolomKehadiran(rapor.kehadiran)}), siswaId, ta);
+    } catch (e) {
+      if (!_kolomBelumAda(e)) rethrow;
+      await _raporSiswa(supabase.from('rapor').update(dasar), siswaId, ta);
+    }
   }
 
   @override

@@ -34,10 +34,10 @@ class _TugasPageState extends State<TugasPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Tugas')),
+      appBar: AppBar(title: const Text('Tugas & Ulangan')),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add),
-        label: const Text('Tambah Tugas'),
+        label: const Text('Tambah'),
         onPressed: () => _buka(const TugasFormPage()),
       ),
       body: RefreshIndicator(
@@ -49,7 +49,7 @@ class _TugasPageState extends State<TugasPage> {
           future: _future,
           onRetry: _muatUlang,
           isEmpty: (list) => list.isEmpty,
-          emptyMessage: 'Belum ada tugas.\nTekan "Tambah Tugas" untuk membuat tugas pertama.',
+          emptyMessage: 'Belum ada tugas atau ulangan.\nTekan "Tambah" untuk membuat yang pertama.',
           emptyIcon: Icons.assignment_outlined,
           builder: (context, list) {
             final aktif = list.where((t) => !t.lewat).toList()..sort((a, b) => a.tenggat.compareTo(b.tenggat));
@@ -58,7 +58,7 @@ class _TugasPageState extends State<TugasPage> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 96),
               children: [
                 if (aktif.isNotEmpty) ...[
-                  const SectionHeader('Belum lewat deadline'),
+                  const SectionHeader('Akan datang'),
                   for (final t in aktif)
                     _TugasCard(
                       tugas: t,
@@ -66,7 +66,7 @@ class _TugasPageState extends State<TugasPage> {
                     ),
                 ],
                 if (lewat.isNotEmpty) ...[
-                  const SectionHeader('Sudah lewat deadline'),
+                  const SectionHeader('Sudah lewat'),
                   for (final t in lewat)
                     _TugasCard(
                       tugas: t,
@@ -114,7 +114,13 @@ class _TugasCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 2),
-            Text('Kelas ${tugas.namaKelas}', style: const TextStyle(fontSize: 12, color: AppColors.inkMuted)),
+            Row(
+              children: [
+                StatusPill(label: tugas.labelJenis, gaya: tugas.ulangan ? GayaChip.orange : GayaChip.softYellow),
+                const SizedBox(width: 8),
+                Text('Kelas ${tugas.namaKelas}', style: const TextStyle(fontSize: 12, color: AppColors.inkMuted)),
+              ],
+            ),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -122,7 +128,7 @@ class _TugasCard extends StatelessWidget {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    'Deadline ${Fmt.waktu(tugas.tenggat)}',
+                    tugas.ulangan ? 'Tanggal ${Fmt.tanggal(tugas.tenggat)}' : 'Deadline ${Fmt.waktu(tugas.tenggat)}',
                     style: kecil.copyWith(color: tugas.lewat ? AppColors.pink : null),
                   ),
                 ),

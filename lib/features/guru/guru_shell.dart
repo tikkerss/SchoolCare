@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:schoolcare/features/auth/pages/profil_page.dart';
 import 'package:schoolcare/features/guru/pages/jadwal_page.dart';
+import 'package:schoolcare/features/guru/pages/rekap_nilai_page.dart';
 import 'package:schoolcare/features/guru/pages/tugas_page.dart';
 import 'package:schoolcare/shared/widgets/app_bottom_nav.dart';
 
-/// Kerangka tampilan Guru (route '/guru'): navigasi bawah 3 tab.
+/// Kerangka tampilan Guru (route '/guru'): navigasi bawah 4 tab.
 ///   Jadwal → absensi mengajar, berita acara, absensi siswa per jam
-///   Tugas  → tambah/ubah/hapus tugas, deadline, penilaian
+///   Tugas  → tugas & ulangan (harian / UTS / UAS): tambah/ubah/hapus, penilaian
+///   Nilai  → rekap nilai per kelas & mapel + input nilai final untuk rapor
 ///   Profil → guru wali kelas membuka "Menu Wali Kelas" dari sini
 class GuruShell extends StatefulWidget {
   const GuruShell({super.key});
@@ -21,6 +23,7 @@ class _GuruShellState extends State<GuruShell> {
   static const _tabs = <Widget>[
     JadwalPage(),
     TugasPage(),
+    RekapNilaiPage(),
     // Profil + tombol Keluar; guru wali kelas juga melihat tombol "Menu Wali Kelas" di sini.
     ProfilPage(),
   ];
@@ -35,6 +38,7 @@ class _GuruShellState extends State<GuruShell> {
         items: const [
           AppBottomNavItem(ikon: Icons.calendar_today_outlined, label: 'Jadwal'),
           AppBottomNavItem(ikon: Icons.assignment_outlined, label: 'Tugas'),
+          AppBottomNavItem(ikon: Icons.grading_outlined, label: 'Nilai'),
           AppBottomNavItem(ikon: Icons.person_outline, label: 'Profil'),
         ],
       ),

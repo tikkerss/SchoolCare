@@ -54,8 +54,9 @@ class _RaporDetailPageState extends State<RaporDetailPage> {
     try {
       final r = await widget.repository.getRapor(widget.siswaId);
       for (final n in r.nilai) {
-        _nilaiCtrl.putIfAbsent(n.mapelId, TextEditingController.new).text =
-            n.nilaiAkhir == null ? '' : _format(n.nilaiAkhir!);
+        // Belum ada nilai rapor → isi otomatis dengan nilai final dari guru mapel.
+        final awal = n.nilaiAkhir ?? n.nilaiFinalGuru;
+        _nilaiCtrl.putIfAbsent(n.mapelId, TextEditingController.new).text = awal == null ? '' : _format(awal);
       }
       _catatanCtrl.text = r.catatanWali;
       setState(() {
@@ -102,13 +103,12 @@ class _RaporDetailPageState extends State<RaporDetailPage> {
   void _snack(String teks) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
 
-  void _isiDariRataRata() {
+  /// Mengembalikan semua nilai ke nilai final yang diisi guru mapel.
+  void _isiDariNilaiGuru() {
     setState(() {
       for (final n in _rapor!.nilai) {
-        if (n.rataRataGuru != null) {
-          _nilaiCtrl[n.mapelId]!.text = _format(
-            n.rataRataGuru!.roundToDouble(),
-          );
+        if (n.nilaiFinalGuru != null) {
+          _nilaiCtrl[n.mapelId]!.text = _format(n.nilaiFinalGuru!);
         }
       }
     });
@@ -276,14 +276,38 @@ class _RaporDetailPageState extends State<RaporDetailPage> {
             Expanded(child: Text('Nilai Akhir', style: judul)),
             if (!_terkunci)
               TextButton.icon(
-                onPressed: _isiDariRataRata,
+                onPressed: _isiDariNilaiGuru,
                 icon: const Icon(Icons.auto_fix_high, size: 18),
-                label: const Text('Isi dari rata-rata guru'),
+                label: const Text('Isi dari nilai guru'),
               ),
           ],
         ),
         Card(
           child: Column(children: [for (final n in r.nilai) _barisNilai(n)]),
+        ),
+
+        // ---------- Kehadiran ----------
+        const SizedBox(height: 16),
+        Text('Kehadiran Semester Ini', style: judul),
+        const SizedBox(height: 8),
+        if (r.kehadiran == null)
+          const Text('Rekap kehadiran belum tersedia.')
+        else
+          Row(
+            children: [
+              _kotakKehadiran('Hadir', r.kehadiran!.hadir),
+              const SizedBox(width: 8),
+              _kotakKehadiran('Izin / Sakit', r.kehadiran!.izinSakit),
+              const SizedBox(width: 8),
+              _kotakKehadiran('Alpa', r.kehadiran!.alpa),
+            ],
+          ),
+        const SizedBox(height: 4),
+        Text(
+          r.isPublished
+              ? 'Angka saat rapor diterbitkan.'
+              : 'Dari absensi pagi selama semester ini; ikut tersimpan di rapor.',
+          style: Theme.of(context).textTheme.bodySmall,
         ),
 
         // ---------- Catatan ----------
@@ -377,6 +401,20 @@ class _RaporDetailPageState extends State<RaporDetailPage> {
     );
   }
 
+  Widget _kotakKehadiran(String label, int jumlah) => Expanded(
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            child: Column(
+              children: [
+                Text('$jumlah', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                Text('$label (hari)', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ),
+      );
+
   Widget _barisNilai(NilaiMapel n) {
     final v = _parse(_nilaiCtrl[n.mapelId]!.text);
     final predikat = (v != null && v >= 0 && v <= 100) ? predikatDari(v) : '–';
@@ -389,11 +427,14 @@ class _RaporDetailPageState extends State<RaporDetailPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(n.namaMapel),
-                if (n.rataRataGuru != null)
-                  Text(
-                    'Rata-rata guru: ${n.rataRataGuru!.toStringAsFixed(1)}',
-                    style: Theme.of(context).textTheme.bodySmall,
+                Text(
+                  n.nilaiFinalGuru != null
+                      ? 'Nilai final guru: ${_format(n.nilaiFinalGuru!)}'
+                      : 'Guru mapel belum mengisi nilai final',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: n.nilaiFinalGuru == null ? AppColors.pink : null,
                   ),
+                ),
               ],
             ),
           ),

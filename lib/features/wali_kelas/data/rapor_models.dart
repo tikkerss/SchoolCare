@@ -24,17 +24,28 @@ class NilaiMapel {
     required this.mapelId,
     required this.namaMapel,
     this.nilaiAkhir,
-    this.rataRataGuru,
+    this.nilaiFinalGuru,
   });
 
   final String mapelId;
   final String namaMapel;
   double? nilaiAkhir;
 
-  /// Rata-rata dari tabel nilai (tugas + ujian) yang diinput guru mapel.
-  final double? rataRataGuru;
+  /// Nilai final yang diisi guru mapel di tab Rekap Nilai (tabel nilai_akhir).
+  /// Dipakai sebagai isian awal nilai rapor; null = guru mapel belum mengisi.
+  final double? nilaiFinalGuru;
 
   String? get predikat => nilaiAkhir == null ? null : predikatDari(nilaiAkhir!);
+}
+
+/// Rekap kehadiran satu semester dari absensi pagi wali kelas.
+/// hadir = hadir + terlambat, izinSakit = izin + sakit.
+class RekapKehadiran {
+  const RekapKehadiran({required this.hadir, required this.izinSakit, required this.alpa});
+
+  final int hadir;
+  final int izinSakit;
+  final int alpa;
 }
 
 /// Satu baris tabel rapor + nilai-nilainya.
@@ -47,6 +58,7 @@ class RaporDetail {
     this.filePdf,
     this.isPublished = false,
     this.diambilPada,
+    this.kehadiran,
   });
 
   final Siswa siswa;
@@ -56,6 +68,9 @@ class RaporDetail {
   String? filePdf; // path di Storage
   bool isPublished;
   DateTime? diambilPada;
+
+  /// Rekap kehadiran semester ini (disimpan ke kolom jumlah_* di tabel rapor).
+  RekapKehadiran? kehadiran;
 
   StatusRapor get status {
     if (diambilPada != null) return StatusRapor.diambil;
@@ -80,13 +95,14 @@ class RaporDetail {
           mapelId: n.mapelId,
           namaMapel: n.namaMapel,
           nilaiAkhir: n.nilaiAkhir,
-          rataRataGuru: n.rataRataGuru,
+          nilaiFinalGuru: n.nilaiFinalGuru,
         ),
     ],
     catatanWali: catatanWali,
     filePdf: filePdf,
     isPublished: isPublished,
     diambilPada: diambilPada,
+    kehadiran: kehadiran,
   );
 }
 

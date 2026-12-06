@@ -11,7 +11,7 @@ import 'package:schoolcare/shared/widgets/state_views.dart';
 import 'package:schoolcare/shared/widgets/status_badge.dart';
 import 'package:schoolcare/shared/widgets/ticket_card.dart';
 
-/// Detail tugas + penilaian per siswa (mirip Google Classroom).
+/// Detail tugas / ulangan + penilaian per siswa (mirip Google Classroom).
 /// Nilai 0–100; kosongkan kolom untuk menghapus nilai.
 class TugasDetailPage extends StatefulWidget {
   const TugasDetailPage({super.key, required this.tugas});
@@ -126,7 +126,7 @@ class _TugasDetailPageState extends State<TugasDetailPage> {
     final yakin = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus tugas?'),
+        title: Text('Hapus ${_tugas.labelJenis.toLowerCase()}?'),
         content: Text('"${_tugas.judul}" beserta semua nilainya akan dihapus. Tindakan ini tidak bisa dibatalkan.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
@@ -140,13 +140,13 @@ class _TugasDetailPageState extends State<TugasDetailPage> {
     );
     if (yakin != true) return;
     try {
-      await _repo.hapusTugas(_tugas.id);
+      await _repo.hapusTugas(_tugas);
       if (!mounted) return;
-      _pesan('Tugas dihapus.');
+      _pesan('${_tugas.labelJenis} dihapus.');
       Navigator.pop(context);
     } catch (e) {
       debugPrint('TugasDetailPage hapus: $e');
-      _pesan('Gagal menghapus tugas.');
+      _pesan('Gagal menghapus.');
     }
   }
 
@@ -161,10 +161,10 @@ class _TugasDetailPageState extends State<TugasDetailPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Detail Tugas'),
+        title: Text('Detail ${t.ulangan ? 'Ulangan' : 'Tugas'}'),
         actions: [
-          IconButton(tooltip: 'Ubah tugas', icon: const Icon(Icons.edit_outlined), onPressed: _ubah),
-          IconButton(tooltip: 'Hapus tugas', icon: const Icon(Icons.delete_outline), onPressed: _hapus),
+          IconButton(tooltip: 'Ubah', icon: const Icon(Icons.edit_outlined), onPressed: _ubah),
+          IconButton(tooltip: 'Hapus', icon: const Icon(Icons.delete_outline), onPressed: _hapus),
         ],
       ),
       bottomNavigationBar: _siswa == null || _siswa!.isEmpty
@@ -196,6 +196,8 @@ class _TugasDetailPageState extends State<TugasDetailPage> {
             Row(
               children: [
                 StatusPill(label: t.mapel, gaya: GayaChip.softPink),
+                const SizedBox(width: 6),
+                StatusPill(label: t.labelJenis, gaya: t.ulangan ? GayaChip.orange : GayaChip.softYellow),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text('Kelas ${t.namaKelas}', style: const TextStyle(fontSize: 13, color: AppColors.inkMuted)),
@@ -209,7 +211,8 @@ class _TugasDetailPageState extends State<TugasDetailPage> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Deadline ${Fmt.waktu(t.tenggat)}${t.lewat ? ' (sudah lewat)' : ''}',
+                    '${t.ulangan ? 'Tanggal ${Fmt.hari(t.tenggat)}' : 'Deadline ${Fmt.waktu(t.tenggat)}'}'
+                    '${t.lewat ? ' (sudah lewat)' : ''}',
                     style: TextStyle(
                       fontSize: 13,
                       color: t.lewat ? AppColors.pink : AppColors.ink,

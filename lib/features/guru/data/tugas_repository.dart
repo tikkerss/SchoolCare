@@ -1,10 +1,12 @@
 import 'package:schoolcare/core/config/supabase_config.dart';
+import 'package:schoolcare/core/utils/fmt.dart';
 import 'package:schoolcare/features/guru/models/tugas.dart';
 
-/// Tugas & penilaian (mirip Google Classroom), langsung dari Supabase.
+/// Tugas, ulangan & penilaian (mirip Google Classroom), langsung dari Supabase.
 ///
-/// Tabel: `tugas` (dibaca juga oleh tampilan Orang Tua) dan `nilai` (jenis = 'tugas',
-/// dibaca Orang Tua dan dipakai Wali Kelas sebagai acuan rapor).
+/// Tabel: `tugas` (tugas), `ujian` (ulangan harian / UTS / UAS), dan `nilai`
+/// (nilai per siswa; jenis = tugas / ulangan_harian / uts / uas). Ketiganya dibaca juga
+/// oleh tampilan Orang Tua. Nilai final rapor diisi terpisah di Rekap Nilai (tabel nilai_akhir).
 class TugasRepository {
   String get _uid => supabase.auth.currentUser!.id;
 
@@ -50,90 +52,117 @@ class TugasRepository {
 
   // ------------------------------------------------------------------ tugas
 
-  /// Tugas buatan guru ini pada tahun ajaran aktif, tenggat terbaru di atas.
+  /// Tugas & ulangan buatan guru ini pada tahun ajaran aktif, terbaru di atas.
   Future<List<TugasGuru>> getTugasSaya() async {
     final ta = await _tahunAjaranAktif();
-    final rows = await supabase
+    final tugas = await supabase
         .from('tugas')
         .select(
           'id, judul, deskripsi, tenggat, kelas_id, mapel_id, '
           'kelas!inner(nama_kelas, tahun_ajaran_id), mata_pelajaran(nama)',
         )
         .eq('guru_id', _uid)
-        .eq('kelas.tahun_ajaran_id', ta.id)
-        .order('tenggat', ascending: false);
-    if (rows.isEmpty) return [];
+        .eq('kelas.tahun_ajaran_id', ta.id);
+    final ujian = await supabase
+        .from('ujian')
+        .select(
+          'id, jenis, judul, materi, tanggal, kelas_id, mapel_id, '
+          'kelas!inner(nama_kelas, tahun_ajaran_id), mata_pelajaran(nama)',
+        )
+        .eq('guru_id', _uid)
+        .inFilter('jenis', JenisPenilaian.ulangan)
+        .eq('kelas.tahun_ajaran_id', ta.id);
+    if (tugas.isEmpty && ujian.isEmpty) return [];
 
-    // jumlah siswa yang sudah dinilai per tugas
-    final nilai = await supabase
-        .from('nilai')
-        .select('tugas_id')
-        .eq('jenis', 'tugas')
-        .inFilter('tugas_id', [for (final r in rows) r['id'] as String]);
+    // jumlah siswa yang sudah dinilai per tugas / ulangan
     final dinilai = <String, int>{};
-    for (final n in nilai) {
-      final id = n['tugas_id'] as String;
-      dinilai[id] = (dinilai[id] ?? 0) + 1;
+    void hitung(List<Map<String, dynamic>> rows, String kolom) {
+      for (final n in rows) {
+        final id = n[kolom] as String;
+        dinilai[id] = (dinilai[id] ?? 0) + 1;
+      }
+    }
+
+    if (tugas.isNotEmpty) {
+      hitung(
+        await supabase.from('nilai').select('tugas_id').inFilter('tugas_id', [for (final r in tugas) r['id'] as String]),
+        'tugas_id',
+      );
+    }
+    if (ujian.isNotEmpty) {
+      hitung(
+        await supabase.from('nilai').select('ujian_id').inFilter('ujian_id', [for (final r in ujian) r['id'] as String]),
+        'ujian_id',
+      );
     }
 
     // jumlah siswa aktif per kelas
-    final siswa = await supabase
-        .from('siswa')
-        .select('kelas_id')
-        .eq('status', 'aktif')
-        .inFilter('kelas_id', {for (final r in rows) r['kelas_id'] as String}.toList());
+    final kelasIds = {for (final r in [...tugas, ...ujian]) r['kelas_id'] as String}.toList();
+    final siswa = await supabase.from('siswa').select('kelas_id').eq('status', 'aktif').inFilter('kelas_id', kelasIds);
     final perKelas = <String, int>{};
     for (final s in siswa) {
       final id = s['kelas_id'] as String;
       perKelas[id] = (perKelas[id] ?? 0) + 1;
     }
 
-    return [
-      for (final r in rows)
-        TugasGuru.fromJson(
-          r,
-          dinilai: dinilai[r['id']] ?? 0,
-          jumlahSiswa: perKelas[r['kelas_id']] ?? 0,
-        ),
-    ];
+    final hasil = [
+      for (final r in tugas)
+        TugasGuru.fromJson(r, dinilai: dinilai[r['id']] ?? 0, jumlahSiswa: perKelas[r['kelas_id']] ?? 0),
+      for (final r in ujian)
+        TugasGuru.fromUjian(r, dinilai: dinilai[r['id']] ?? 0, jumlahSiswa: perKelas[r['kelas_id']] ?? 0),
+    ]..sort((x, y) => y.tenggat.compareTo(x.tenggat));
+    return hasil;
   }
 
-  /// Membuat tugas baru ([id] = null) atau mengubah tugas yang sudah ada.
+  /// Membuat ([id] = null) atau mengubah tugas / ulangan.
+  /// [jenis] 'tugas' → tabel tugas ([tenggat] = deadline);
+  /// 'ulangan_harian' | 'uts' | 'uas' → tabel ujian ([tenggat] = tanggal ulangan, [deskripsi] = materi).
+  /// Jenis tidak bisa berpindah antara tugas dan ulangan setelah dibuat.
   Future<void> simpanTugas({
     String? id,
+    String jenis = JenisPenilaian.tugas,
     required KelasMapel kelasMapel,
     required String judul,
     String? deskripsi,
     required DateTime tenggat,
   }) async {
-    final data = {
+    final ulangan = jenis != JenisPenilaian.tugas;
+    final isi = (deskripsi == null || deskripsi.isEmpty) ? null : deskripsi;
+    final tabel = ulangan ? 'ujian' : 'tugas';
+    final data = <String, dynamic>{
       'kelas_id': kelasMapel.kelasId,
       'mapel_id': kelasMapel.mapelId,
       'judul': judul,
-      'deskripsi': (deskripsi == null || deskripsi.isEmpty) ? null : deskripsi,
-      'tenggat': tenggat.toUtc().toIso8601String(),
+      if (ulangan) ...{
+        'jenis': jenis,
+        'materi': isi,
+        'tanggal': Fmt.db(tenggat),
+      } else ...{
+        'deskripsi': isi,
+        'tenggat': tenggat.toUtc().toIso8601String(),
+      },
     };
 
     if (id == null) {
-      await supabase.from('tugas').insert({...data, 'guru_id': _uid});
+      await supabase.from(tabel).insert({...data, 'guru_id': _uid});
       return;
     }
-    final hasil = await supabase.from('tugas').update(data).eq('id', id).eq('guru_id', _uid).select('id');
-    if (hasil.isEmpty) throw Exception('Tugas tidak bisa diubah.');
-    // judul nilai mengikuti judul tugas, supaya di tampilan orang tua tetap sama
-    await supabase.from('nilai').update({'judul': judul}).eq('tugas_id', id);
+    final hasil = await supabase.from(tabel).update(data).eq('id', id).eq('guru_id', _uid).select('id');
+    if (hasil.isEmpty) throw Exception('Tidak bisa diubah.');
+    // judul & jenis nilai mengikuti tugas/ulangan, supaya di tampilan orang tua tetap sama
+    await supabase.from('nilai').update({'judul': judul, 'jenis': jenis}).eq(ulangan ? 'ujian_id' : 'tugas_id', id);
   }
 
-  /// Menghapus tugas beserta nilainya.
-  Future<void> hapusTugas(String id) async {
-    await supabase.from('nilai').delete().eq('tugas_id', id);
-    final hasil = await supabase.from('tugas').delete().eq('id', id).eq('guru_id', _uid).select('id');
-    if (hasil.isEmpty) throw Exception('Tugas tidak bisa dihapus.');
+  /// Menghapus tugas / ulangan beserta nilainya.
+  Future<void> hapusTugas(TugasGuru tugas) async {
+    await supabase.from('nilai').delete().eq(tugas.kolomNilai, tugas.id);
+    final hasil = await supabase.from(tugas.tabel).delete().eq('id', tugas.id).eq('guru_id', _uid).select('id');
+    if (hasil.isEmpty) throw Exception('Tidak bisa dihapus.');
   }
 
   // ------------------------------------------------------------------ penilaian
 
-  /// Semua siswa aktif di kelas tugas + nilainya (null = belum dinilai).
+  /// Semua siswa aktif di kelas tugas/ulangan + nilainya (null = belum dinilai).
   Future<List<NilaiSiswa>> getNilaiTugas(TugasGuru tugas) async {
     final siswa = await supabase
         .from('siswa')
@@ -141,7 +170,7 @@ class TugasRepository {
         .eq('kelas_id', tugas.kelasId)
         .eq('status', 'aktif')
         .order('nama_lengkap');
-    final nilai = await supabase.from('nilai').select('id, siswa_id, nilai').eq('tugas_id', tugas.id);
+    final nilai = await supabase.from('nilai').select('id, siswa_id, nilai').eq(tugas.kolomNilai, tugas.id);
     final perSiswa = {for (final n in nilai) n['siswa_id'] as String: n};
 
     return [
@@ -174,8 +203,8 @@ class TugasRepository {
           'guru_id': _uid,
           'tahun_ajaran_id': ta.id,
           'semester': ta.semester,
-          'jenis': 'tugas',
-          'tugas_id': tugas.id,
+          'jenis': tugas.jenis,
+          tugas.kolomNilai: tugas.id,
           'judul': tugas.judul,
           'nilai': baru,
         });
